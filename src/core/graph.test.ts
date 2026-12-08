@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { parseGraph } from './graph';
+import { ParseError } from './types';
+
+describe('parseGraph', () => {
+  it('detects an edge list', () => {
+    const g = parseGraph('[[0,1],[1,2]]', false);
+    expect(g.format).toBe('edges');
+    expect(g.nodes).toEqual(['0', '1', '2']);
+    expect(g.edges).toEqual([
+      { from: '0', to: '1' },
+      { from: '1', to: '2' },
+    ]);
+  });
+
+  it('reads edge weights', () => {
+    const g = parseGraph('[[0,1,5]]', true);
+    expect(g.edges).toEqual([{ from: '0', to: '1', weight: '5' }]);
+  });
+
+  it('detects an adjacency list and merges undirected pairs', () => {
+    const g = parseGraph('[[1,2],[0],[0]]', false);
+    expect(g.format).toBe('adjacency');
+    expect(g.nodes).toEqual(['0', '1', '2']);
+    expect(g.edges).toHaveLength(2);
+  });
+
+  it('keeps every adjacency entry when directed', () => {
+    expect(parseGraph('[[1,2],[0],[0]]', true).edges).toHaveLength(4);
+  });
+
+  it('includes nodes with no neighbours in adjacency lists', () => {
+    const g = parseGraph('[[],[0]]', false, 'adjacency');
+    expect(g.nodes).toEqual(['0', '1']);
+    expect(g.edges).toEqual([{ from: '1', to: '0' }]);
+  });
+
+  it('honours a forced format', () => {
+    const g = parseGraph('[[1,2],[0,2],[0,1]]', false, 'adjacency');
+    expect(g.format).toBe('adjacency');
+    expect(g.edges).toHaveLength(3);
+  });
+
+  it('keeps self-loops and drops duplicate undirected edges', () => {
+    expect(parseGraph('[[0,0],[0,1],[0,1]]', false).edges).toHaveLength(2);
+    expect(parseGraph('[[0,0],[0,1],[0,1]]', true).edges).toHaveLength(3);
+  });
+
+  it('handles empty input', () => {
+    expect(parseGraph('[]', false).nodes).toEqual([]);
+    expect(parseGraph('', false).nodes).toEqual([]);
+  });
+
+  it('rejects a flat array', () => {
+    expect(() => parseGraph('[1,2]', false)).toThrow(ParseError);
+  });
+
+  it('rejects malformed edges when edges format is forced', () => {
+    expect(() => parseGraph('[[0]]', false, 'edges')).toThrow(ParseError);
+  });
+});
