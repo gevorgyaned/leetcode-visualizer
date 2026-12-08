@@ -58,15 +58,24 @@ export function layoutTree(root: TreeNode | null): TreeLayout {
   const edges: [number, number][] = [];
   let order = 0;
   let maxDepth = -1;
-  const walk = (n: TreeNode | null, depth: number) => {
-    if (!n) return;
-    walk(n.left, depth + 1);
-    nodes.push({ id: n.id, val: n.val, x: order++, y: depth });
-    maxDepth = Math.max(maxDepth, depth);
-    walk(n.right, depth + 1);
+  // Iterative in-order walk: skewed trees can be 10^4 deep, too deep for recursion.
+  const stack: { node: TreeNode; depth: number }[] = [];
+  let cur: TreeNode | null = root;
+  let depth = 0;
+  while (cur || stack.length) {
+    while (cur) {
+      stack.push({ node: cur, depth });
+      cur = cur.left;
+      depth++;
+    }
+    const top = stack.pop()!;
+    const n = top.node;
+    nodes.push({ id: n.id, val: n.val, x: order++, y: top.depth });
+    maxDepth = Math.max(maxDepth, top.depth);
     if (n.left) edges.push([n.id, n.left.id]);
     if (n.right) edges.push([n.id, n.right.id]);
-  };
-  walk(root, 0);
+    cur = n.right;
+    depth = top.depth + 1;
+  }
   return { nodes, edges, width: order, height: maxDepth + 1 };
 }

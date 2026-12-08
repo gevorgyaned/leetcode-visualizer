@@ -31,7 +31,12 @@ export function parseValueArray(input: string): Value[] {
         return fail('Unterminated string');
       }
       i++;
-      return JSON.parse(input.slice(start, i)) as string;
+      try {
+        return JSON.parse(input.slice(start, i)) as string;
+      } catch {
+        i = start;
+        return fail('Invalid escape or control character in string');
+      }
     }
     if (input.startsWith('null', i)) {
       i += 4;

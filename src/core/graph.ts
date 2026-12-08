@@ -30,8 +30,12 @@ export function parseGraph(input: string, directed: boolean, format?: GraphForma
     }
   });
   const lists = rows as Value[][];
-  const detected: GraphFormat =
-    format ?? (lists.length > 0 && lists.every((r) => r.length === 2 || r.length === 3) ? 'edges' : 'adjacency');
+  const base0 = isSymmetricAdjacency(lists, 0);
+  const base1 = !base0 && isSymmetricAdjacency(lists, 1);
+  const allPairs = lists.length > 0 && lists.every((r) => r.length === 2 || r.length === 3);
+  const detected: GraphFormat = format ?? (allPairs && !base0 && !base1 ? 'edges' : 'adjacency');
+  // Clone Graph style inputs number nodes from 1.
+  const indexBase = base1 ? 1 : 0;
 
   const raw: GraphEdge[] = [];
   const seenNodes = new Set<string>();
@@ -47,7 +51,7 @@ export function parseGraph(input: string, directed: boolean, format?: GraphForma
     });
   } else {
     lists.forEach((r, i) => {
-      const from = String(i);
+      const from = String(i + indexBase);
       seenNodes.add(from);
       for (const v of r) {
         if (!isScalar(v)) throw new ParseError(`Neighbours of node ${i} must be plain values`, 0);
@@ -71,4 +75,25 @@ export function parseGraph(input: string, directed: boolean, format?: GraphForma
   if (nodes.every((n) => /^-?\d+$/.test(n))) nodes.sort((a, b) => Number(a) - Number(b));
 
   return { nodes, edges, format: detected };
+}
+
+/**
+ * True when `lists` reads as an undirected adjacency list numbered from `base`:
+ * every value is a node index in range, no node lists itself, and v is in row u exactly when u is in row v.
+ */
+function isSymmetricAdjacency(lists: Value[][], base: number): boolean {
+  const n = lists.length;
+  if (n === 0) return false;
+  const sets: Set<number>[] = [];
+  for (let i = 0; i < n; i++) {
+    const set = new Set<number>();
+    for (const v of lists[i]) {
+      if (!isScalar(v) || !/^\d+$/.test(v)) return false;
+      const j = Number(v) - base;
+      if (j < 0 || j >= n || j === i) return false;
+      set.add(j);
+    }
+    sets.push(set);
+  }
+  return sets.every((set, i) => [...set].every((j) => sets[j].has(i)));
 }

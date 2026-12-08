@@ -45,6 +45,11 @@ describe('parseTree', () => {
     }
   });
 
+  it('turns bad string escapes into a ParseError', () => {
+    expect(() => parseTree('["a\\q"]')).toThrow(ParseError);
+    expect(() => parseTree('["a\tb"]')).toThrow(ParseError);
+  });
+
   it('rejects non-array input', () => {
     expect(() => parseTree('5')).toThrow(ParseError);
     expect(() => parseTree('[1,[2]]')).toThrow(ParseError);
@@ -60,6 +65,14 @@ describe('layoutTree', () => {
     expect(byVal['2'].y).toBe(byVal['3'].y);
     expect(byVal['2'].y).toBeGreaterThan(byVal['1'].y);
     expect(edges).toHaveLength(2);
+  });
+
+  it('lays out a 10^4-node skewed tree without overflowing the stack', () => {
+    const vals = ['1'];
+    for (let i = 2; i <= 10000; i++) vals.push('null', String(i));
+    const { nodes, height } = layoutTree(parseTree(`[${vals.join(',')}]`));
+    expect(nodes).toHaveLength(10000);
+    expect(height).toBe(10000);
   });
 
   it('handles an empty tree', () => {

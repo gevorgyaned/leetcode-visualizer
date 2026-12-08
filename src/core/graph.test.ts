@@ -35,6 +35,23 @@ describe('parseGraph', () => {
     expect(g.edges).toEqual([{ from: '1', to: '0' }]);
   });
 
+  it('detects a symmetric adjacency list whose rows all have two entries', () => {
+    const g = parseGraph('[[1,3],[0,2],[1,3],[0,2]]', false);
+    expect(g.format).toBe('adjacency');
+    expect(g.edges).toHaveLength(4);
+  });
+
+  it('still reads an asymmetric two-column list as edges', () => {
+    expect(parseGraph('[[0,1],[1,2],[2,0]]', false).format).toBe('edges');
+  });
+
+  it('reads 1-indexed adjacency lists (Clone Graph)', () => {
+    const g = parseGraph('[[2,4],[1,3],[2,4],[1,3]]', false);
+    expect(g.format).toBe('adjacency');
+    expect(g.nodes).toEqual(['1', '2', '3', '4']);
+    expect(g.edges).toHaveLength(4);
+  });
+
   it('honours a forced format', () => {
     const g = parseGraph('[[1,2],[0,2],[0,1]]', false, 'adjacency');
     expect(g.format).toBe('adjacency');

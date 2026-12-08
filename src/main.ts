@@ -106,8 +106,15 @@ function draw() {
     svg.classList.toggle('graph-view', state.kind === 'graph');
     drawnKind = state.kind;
   } catch (e) {
-    if (!(e instanceof ParseError)) throw e;
-    showError(e);
+    if (e instanceof ParseError) {
+      showError(e);
+    } else {
+      console.error(e);
+      errorBox.replaceChildren(Object.assign(document.createElement('p'), {
+        textContent: `This input couldn't be drawn: ${e instanceof Error ? e.message : String(e)}`,
+      }));
+      errorBox.hidden = false;
+    }
     // Keep the last good drawing (faded) while the user is mid-edit, but never show the other kind's drawing.
     if (drawnKind === state.kind) {
       svg.classList.add('stale');
@@ -158,10 +165,17 @@ window.addEventListener('hashchange', () => {
     draw();
   }
 });
+// Redraw only when the canvas width changes: height-only resizes (e.g. a mobile address bar
+// showing or hiding while scrolling) would otherwise reshuffle the graph and lose dragged nodes.
+let lastWidth = svg.clientWidth;
 let resizeTimer: number | undefined;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(draw, 200);
+  resizeTimer = window.setTimeout(() => {
+    if (svg.clientWidth === lastWidth) return;
+    lastWidth = svg.clientWidth;
+    draw();
+  }, 200);
 });
 
 syncControls();
