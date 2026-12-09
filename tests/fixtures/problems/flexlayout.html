@@ -15,6 +15,13 @@
       .flexlayout__tab_button--selected { font-weight: bold; border-bottom: 2px solid #333; }
       .flexlayout__tab_button svg { width: 14px; height: 14px; margin-right: 4px; }
       .flexlayout__tab { position: absolute; overflow: auto; padding: 8px; box-sizing: border-box; }
+      /* Like LeetCode: each label is written twice. The bold copy reserves the width and only shows
+         when selected; the normal copy sits on top. */
+      .label { position: relative; }
+      .label .medium { font-weight: 600; white-space: nowrap; }
+      .label .normal { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 400; }
+      .flexlayout__tab_button--unselected .label .medium { opacity: 0; }
+      .flexlayout__tab_button--selected .label .normal { opacity: 0; }
     </style>
   </head>
   <body>
@@ -29,7 +36,7 @@
           <div class="flexlayout__tabset_tabbar_outer"><div class="flexlayout__tabset_tabbar_inner">
             <div class="flexlayout__tabset_tabbar_inner_tab_container">
               <div class="flexlayout__tab_button flexlayout__tab_button_top flexlayout__tab_button--selected" data-layout-path="/ts1/tb0">
-                <div class="flexlayout__tab_button_content"><div id="testcase_tab">Testcase</div></div>
+                <div class="flexlayout__tab_button_content"><div id="testcase_tab"><div class="label"><div class="medium">Testcase</div><div class="normal">Testcase</div></div></div></div>
               </div>
             </div>
           </div></div>
@@ -66,7 +73,8 @@
           const b = document.createElement('div');
           b.className = 'flexlayout__tab_button flexlayout__tab_button_top ' + (i === selected ? 'flexlayout__tab_button--selected' : 'flexlayout__tab_button--unselected');
           b.setAttribute('data-layout-path', '/ts0/tb' + i);
-          b.innerHTML = '<div class="flexlayout__tab_button_content"><div id="' + label.toLowerCase() + '_tab">' + icon + label + '</div></div>';
+          b.innerHTML = '<div class="flexlayout__tab_button_content"><div id="' + label.toLowerCase() + '_tab">' + icon +
+            '<div class="label"><div class="medium">' + label + '</div><div class="normal">' + label + '</div></div></div></div>';
           b.addEventListener('click', () => {
             if (i === selected) return; // React: no state change, no re-render
             selected = i;

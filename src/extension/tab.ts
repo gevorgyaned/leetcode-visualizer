@@ -10,11 +10,24 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 <line x1="12" y1="7" x2="6.5" y2="16"/><line x1="12" y1="7" x2="17.5" y2="16"/>
 <circle cx="12" cy="5" r="2.6" fill="currentColor"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/></svg>`;
 
+/**
+ * A tab button's label. LeetCode writes each label twice (a hidden bold copy that reserves the width,
+ * and the visible one on top), so textContent reads "DescriptionDescription"; take the first text node.
+ */
+function tabLabel(button: Element): string {
+  const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.textContent?.trim();
+    if (text) return text;
+  }
+  return '';
+}
+
 /** The tabset whose tab bar has a "Description" tab: LeetCode's left panel. Found by text, not position. */
 function findTabset(): Element | null {
   for (const ts of document.querySelectorAll('.flexlayout__tabset')) {
     const buttons = ts.querySelectorAll('.flexlayout__tab_button');
-    if ([...buttons].some((b) => (b.textContent ?? '').trim() === 'Description')) return ts;
+    if ([...buttons].some((b) => tabLabel(b) === 'Description')) return ts;
   }
   return null;
 }
@@ -42,11 +55,12 @@ function makeButton(template: Element): HTMLElement {
     }
     oldIcon.replaceWith(icon);
   }
+  // Relabel every copy of the label: LeetCode shows one copy or the other depending on selection.
   const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
   let labelled = false;
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!n.textContent?.trim()) continue;
-    n.textContent = labelled ? '' : 'Visualize';
+    n.textContent = 'Visualize';
     labelled = true;
   }
   if (!labelled) button.append('Visualize');

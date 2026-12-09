@@ -73,8 +73,21 @@ const near = (a, b) => Math.abs(a - b) <= 2;
   const btnText = (sel) => p.locator(`#left-tabs .flexlayout__tab_button:has-text("${sel}")`).first();
   const selected = async (loc) => (await loc.getAttribute('class')).includes('--selected');
 
+  // Every copy of the cloned label says Visualize, so whichever one LeetCode shows is readable
+  const labelCopies = async () =>
+    tabBtn.evaluate((b) =>
+      [...b.querySelectorAll('.label > div')].map((d) => ({ text: d.textContent, shown: getComputedStyle(d).opacity !== '0' })),
+    );
+  const unselectedLabels = await labelCopies();
+  check(
+    'Visualize label visible when unselected',
+    unselectedLabels.length === 2 && unselectedLabels.every((l) => l.text === 'Visualize') && unselectedLabels.some((l) => l.shown),
+    JSON.stringify(unselectedLabels),
+  );
+
   await tabBtn.click();
   await p.waitForTimeout(400);
+  check('Visualize label visible when selected', (await labelCopies()).some((l) => l.text === 'Visualize' && l.shown));
   const overlay = p.locator('[data-lcv=overlay]');
   check('overlay shown', await overlay.isVisible());
   const ob = await overlay.boundingBox();
