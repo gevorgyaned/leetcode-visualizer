@@ -4,7 +4,7 @@ A Chrome and Firefox extension that draws the trees and graphs in your LeetCode 
 right on the problem page.
 
 - **Binary trees** — level-order arrays like `[1,2,3,null,4]`
-- **Graphs** — edge lists `[[0,1],[1,2]]` (optional weight: `[[0,1,5]]`) or adjacency lists `[[1,2],[0],[0]]`, directed or undirected
+- **Graphs** — edge lists `[[0,1],[1,2]]` (optional weight: `[[0,1,5]]`), adjacency lists `[[1,2],[0],[0]]` or adjacency matrices `[[1,1,0],[1,1,0],[0,0,1]]`, directed or undirected
 
 ## How it works
 
@@ -12,6 +12,9 @@ The extension adds a **Visualize** tab next to Description, Editorial and Soluti
 problem pages. It draws the tree or graph parameters of your current test case, and redraws as you
 edit the test case. It uses the problem's parameter types (for example `TreeNode`) to decide what to
 draw, and lists the examples too. Select text on the page and press Refresh to draw anything else.
+
+The drawing fits the panel and refits when you resize it. Scroll to zoom, drag the background to
+pan and drag nodes to move them; **Fit** (or a double-click) frames the drawing again.
 
 If LeetCode's panel layout isn't found, a floating **Visualize** button appears in the bottom-right
 corner instead, opening the same view in a panel you can drag and resize.

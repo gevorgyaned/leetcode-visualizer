@@ -32,6 +32,37 @@ function findTabset(): Element | null {
   return null;
 }
 
+/** Parses `rgb()` / `rgba()` from getComputedStyle; null for anything else. */
+function parseColor(c: string): [number, number, number, number] | null {
+  const m = /rgba?\(([^)]+)\)/.exec(c);
+  if (!m) return null;
+  const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  return [r, g, b, a];
+}
+
+/**
+ * The opaque colour `el` appears to have: its own and its ancestors' backgrounds blended together.
+ * LeetCode's tab bar is a 2% grey wash over the panel, so copying its own colour would let the
+ * tabs behind our pinned tab show through.
+ */
+function apparentBackground(el: Element): string {
+  const layers: [number, number, number, number][] = [];
+  for (let e: Element | null = el; e; e = e.parentElement) {
+    const c = parseColor(getComputedStyle(e).backgroundColor);
+    if (!c || c[3] === 0) continue;
+    layers.push(c);
+    if (c[3] >= 1) break;
+  }
+  const dark = document.documentElement.classList.contains('dark');
+  let [r, g, b] = dark ? [26, 26, 26] : [255, 255, 255];
+  for (const [lr, lg, lb, la] of layers.reverse()) {
+    r = lr * la + r * (1 - la);
+    g = lg * la + g * (1 - la);
+    b = lb * la + b * (1 - la);
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
+
 const isVisible = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
 
 /** Builds our tab button by cloning a native one, so it picks up LeetCode's own styling. */
@@ -45,6 +76,12 @@ function makeButton(template: Element): HTMLElement {
   button.setAttribute(TAB_ATTR, '');
   button.setAttribute(OURS_ATTR, 'tab');
   button.title = 'Draw the test case';
+  // LeetCode's own tabs aren't focusable; ours is, so the visualizer can be opened from the keyboard.
+  button.tabIndex = 0;
+  button.setAttribute('role', 'button');
+  // Stays in view at the right edge when the panel is too narrow for every tab: LeetCode's
+  // "hidden tabs" menu only knows its own tabs, so a clipped Visualize tab would be unreachable.
+  Object.assign(button.style, { position: 'sticky', right: '0', zIndex: '1' });
 
   const oldIcon = button.querySelector('svg');
   if (oldIcon) {
@@ -114,7 +151,17 @@ export function createTab(scan: () => Candidate[]): Tab {
     );
   };
 
+  /** Gives our tab an opaque background, and a shadow while it is pinned over clipped tabs. */
+  const pin = () => {
+    if (!button?.isConnected) return;
+    button.style.background = apparentBackground(button.parentElement!);
+    const prev = button.previousElementSibling;
+    const pinned = prev !== null && prev.getBoundingClientRect().right > button.getBoundingClientRect().left + 1;
+    button.style.boxShadow = pinned ? '-8px 0 8px -6px rgb(0 0 0 / 0.25)' : '';
+  };
+
   const position = () => {
+    pin();
     if (!overlay) return;
     const pane = overlay.pane;
     if (!pane.isConnected || !isVisible(pane)) {
@@ -149,7 +196,15 @@ export function createTab(scan: () => Candidate[]): Tab {
 
     const { host, root } = createHost('overlay');
     host.className = 'lcv-overlay';
-    Object.assign(host.style, { position: 'absolute', zIndex: '50' });
+    // Round the bottom corners like the panel underneath.
+    const ts = getComputedStyle(tabset);
+    Object.assign(host.style, {
+      position: 'absolute',
+      zIndex: '50',
+      overflow: 'hidden',
+      borderBottomLeftRadius: ts.borderBottomLeftRadius,
+      borderBottomRightRadius: ts.borderBottomRightRadius,
+    });
     syncTheme(host);
     const container = document.createElement('div');
     container.className = 'tab-view';
@@ -185,10 +240,18 @@ export function createTab(scan: () => Candidate[]): Tab {
           e.stopPropagation();
           open();
         });
+        button.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          e.stopPropagation();
+          open();
+        });
         // Keep presses on our tab away from the tabset's own handlers (drag, double-click to maximize).
         for (const type of ['pointerdown', 'mousedown', 'dblclick']) button.addEventListener(type, (e) => e.stopPropagation());
         if (!watched.has(container)) {
           watched.add(container);
+          // Dragging the splitter resizes the tab bar without any DOM change: re-check the pin.
+          new ResizeObserver(() => position()).observe(container.parentElement ?? container);
           // A native tab click closes our overlay before React handles it.
           container.addEventListener(
             'click',
@@ -208,6 +271,9 @@ export function createTab(scan: () => Candidate[]): Tab {
       return true;
     },
     view: () => overlay?.view ?? null,
-    syncTheme: () => overlay && syncTheme(overlay.host),
+    syncTheme: () => {
+      if (overlay) syncTheme(overlay.host);
+      pin();
+    },
   };
 }

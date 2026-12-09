@@ -20,12 +20,16 @@ const TEMPLATE = `
         <option value="auto">Detect format</option>
         <option value="edges">Edge list</option>
         <option value="adjacency">Adjacency list</option>
+        <option value="matrix">Adjacency matrix</option>
       </select>
     </div>
     <p class="summary"></p>
     <div class="error" role="status" aria-live="polite" hidden></div>
   </div>
-  <div class="stage"><svg role="img" aria-label="Rendered data structure"></svg></div>
+  <div class="stage">
+    <svg role="img" aria-label="Rendered data structure"><title>Scroll to zoom, drag the background to pan, double-click to fit</title></svg>
+    <button type="button" class="fit" title="Fit the drawing in view (or double-click the background)" hidden>Fit</button>
+  </div>
 </div>`;
 
 const SOURCE_LABEL: Record<Candidate['source'], string> = {
@@ -64,8 +68,11 @@ export function createView(container: HTMLElement, scan: () => Candidate[]): Vie
   const errorBox = $<HTMLElement>('.error');
   const svg = $<SVGSVGElement>('svg');
   const refreshBtn = $<HTMLButtonElement>('.refresh');
+  const fitBtn = $<HTMLButtonElement>('.fit');
 
   const drawer = createDrawer(svg);
+  drawer.onUserMoved((moved) => (fitBtn.hidden = !moved));
+  fitBtn.addEventListener('click', () => drawer.fit());
   let state: AppState = { kind: 'tree', input: '', directed: false, format: 'auto' };
   let candidates: Candidate[] = [];
   let chosen: Candidate | undefined;
