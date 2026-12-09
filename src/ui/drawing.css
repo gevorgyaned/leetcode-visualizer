@@ -55,3 +55,9 @@ svg.stale {
   fill: var(--highlight);
 }
 
+
+/* Node labels stay dark on the yellow highlight, in light and dark themes. */
+.node:hover text,
+.node.active text {
+  fill: #1b2a4a;
+}

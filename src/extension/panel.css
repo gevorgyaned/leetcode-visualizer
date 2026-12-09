@@ -5,10 +5,21 @@
   --ink: #1b2a4a;
   --ink-soft: #5a6880;
   --rule: #d5dbe3;
+  --grid: #c9d1dc;
   --highlight: #f2d338;
   --error: #b3261e;
   --sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+:host([data-theme='dark']) {
+  --paper: #1f2430;
+  --panel: #282e3b;
+  --ink: #e3e8f1;
+  --ink-soft: #a3adbf;
+  --rule: #3d4557;
+  --grid: #3a4254;
+  --error: #ff8a80;
 }
 
 /* `all: initial` above would otherwise override the browser's [hidden] rule for the host. */
@@ -24,6 +35,7 @@
   display: none !important;
 }
 
+/* Floating fallback */
 .launch {
   position: fixed;
   right: 20px;
@@ -36,7 +48,7 @@
   border-radius: 999px;
   padding: 11px 16px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgb(27 42 74 / 0.35);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
 }
 
 .panel {
@@ -54,12 +66,10 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  font: 14px/1.45 var(--sans);
-  color: var(--ink);
   background: var(--panel);
   border: 1.5px solid var(--ink);
   border-radius: 10px;
-  box-shadow: 0 8px 28px rgb(27 42 74 / 0.28);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
 }
 
 header {
@@ -84,10 +94,34 @@ header button {
   font: 600 13px/1 var(--sans);
   color: var(--panel);
   background: transparent;
-  border: 1px solid rgb(255 255 255 / 0.4);
+  border: 1px solid currentColor;
   border-radius: 6px;
   padding: 6px 10px;
   cursor: pointer;
+}
+
+.body,
+.tab-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tab overlay: fills the host, which is sized to LeetCode's content pane. */
+.tab-view {
+  height: 100%;
+  background: var(--panel);
+}
+
+/* The visualizer view */
+.view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font: 14px/1.45 var(--sans);
+  color: var(--ink);
 }
 
 .controls {
@@ -121,7 +155,18 @@ select {
 }
 
 .found {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+}
+
+.refresh {
+  font: 600 13px/1 var(--sans);
+  color: var(--ink);
+  background: none;
+  border: 1.5px solid var(--rule);
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
 }
 
 textarea {
@@ -192,7 +237,7 @@ input[type='checkbox'] {
   flex: 1;
   min-height: 0;
   background-color: var(--paper);
-  background-image: radial-gradient(circle, #c9d1dc 1px, transparent 1.2px);
+  background-image: radial-gradient(circle, var(--grid) 1px, transparent 1.2px);
   background-size: 24px 24px;
 }
 

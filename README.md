@@ -9,10 +9,13 @@ The input is stored in the URL, so you can share a link to a specific test case.
 
 ## Chrome extension
 
-The extension adds a **Visualize** button to LeetCode problem pages. It reads your test case
-(your text selection first, then the Testcase editor, then the problem's examples) and draws it
-in a panel you can drag and resize. If it picks the wrong input, choose another from the list or
-edit it in the panel.
+The extension adds a **Visualize** tab next to Description, Editorial and Solutions on LeetCode
+problem pages. It draws the tree or graph parameters of your current test case, and redraws as you
+edit the test case. It uses the problem's parameter types (for example `TreeNode`) to decide what to
+draw, and lists the examples too. Select text on the page and press Refresh to draw anything else.
+
+If LeetCode's panel layout isn't found, a floating **Visualize** button appears in the bottom-right
+corner instead, opening the same view in a panel you can drag and resize.
 
 ### Install (developer mode)
 
@@ -22,7 +25,7 @@ edit it in the panel.
    - build it yourself: `npm install && npm run build:extension` (output in `dist-extension/`).
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the folder.
-4. Open any LeetCode problem: the button is in the bottom-right corner.
+4. Open any LeetCode problem and click the **Visualize** tab.
 
 After pulling new changes, rebuild and press the reload icon on the extension's card.
 
@@ -43,5 +46,5 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 
 - `src/core/` — DOM-free parsers and layout (reusable for a future browser extension)
 - `src/ui/` — SVG rendering, input panel, URL state
-- `src/extension/` — content script: page scanning and the on-page panel
+- `src/extension/` — content script: the Visualize tab, the floating fallback, page scanning, problem metadata
 - `extension/` — manifest and icons copied into the extension build

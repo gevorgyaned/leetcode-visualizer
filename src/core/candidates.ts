@@ -41,6 +41,15 @@ function matchBracket(text: string, start: number): number {
   return -1;
 }
 
+/** True when every non-empty line is a single value (array literal, number, quoted string, boolean, null). */
+export function isValueOnly(text: string): boolean {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .every((l) => SCALAR_LINE.test(l) || (l.startsWith('[') && matchBracket(l, 0) === l.length));
+}
+
 /**
  * Finds outermost array literals in `text` that parse as LeetCode values.
  * With `strict`, every non-empty line must be a single value (as in a test-case editor);
@@ -51,11 +60,7 @@ export function extractCandidates(
   source: CandidateSource,
   opts: { strict?: boolean; name?: string } = {},
 ): Candidate[] {
-  if (opts.strict) {
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-    const ok = lines.every((l) => SCALAR_LINE.test(l) || (l.startsWith('[') && matchBracket(l, 0) === l.length));
-    if (!ok) return [];
-  }
+  if (opts.strict && !isValueOnly(text)) return [];
 
   const out: Candidate[] = [];
   let i = 0;

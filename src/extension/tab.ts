@@ -1,0 +1,192 @@
+import type { Candidate } from '../core/candidates';
+import { OURS_ATTR, createHost, syncTheme } from './host';
+import { createView, type View } from './view';
+
+const TAB_ATTR = 'data-lcv-tab';
+const SELECTED = 'flexlayout__tab_button--selected';
+const UNSELECTED = 'flexlayout__tab_button--unselected';
+
+const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+<line x1="12" y1="7" x2="6.5" y2="16"/><line x1="12" y1="7" x2="17.5" y2="16"/>
+<circle cx="12" cy="5" r="2.6" fill="currentColor"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/></svg>`;
+
+/** The tabset whose tab bar has a "Description" tab: LeetCode's left panel. Found by text, not position. */
+function findTabset(): Element | null {
+  for (const ts of document.querySelectorAll('.flexlayout__tabset')) {
+    const buttons = ts.querySelectorAll('.flexlayout__tab_button');
+    if ([...buttons].some((b) => (b.textContent ?? '').trim() === 'Description')) return ts;
+  }
+  return null;
+}
+
+const isVisible = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
+
+/** Builds our tab button by cloning a native one, so it picks up LeetCode's own styling. */
+function makeButton(template: Element): HTMLElement {
+  const button = template.cloneNode(true) as HTMLElement;
+  button.removeAttribute('data-layout-path');
+  button.removeAttribute('id');
+  button.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  button.classList.remove(SELECTED);
+  button.classList.add(UNSELECTED);
+  button.setAttribute(TAB_ATTR, '');
+  button.setAttribute(OURS_ATTR, 'tab');
+  button.title = 'Draw the test case';
+
+  const oldIcon = button.querySelector('svg');
+  if (oldIcon) {
+    const icon = document.createRange().createContextualFragment(ICON).firstElementChild as SVGElement;
+    for (const a of ['class', 'width', 'height']) {
+      const v = oldIcon.getAttribute(a);
+      if (v !== null) icon.setAttribute(a, v);
+    }
+    oldIcon.replaceWith(icon);
+  }
+  const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+  let labelled = false;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent?.trim()) continue;
+    n.textContent = labelled ? '' : 'Visualize';
+    labelled = true;
+  }
+  if (!labelled) button.append('Visualize');
+  return button;
+}
+
+export interface Tab {
+  /** Injects the tab if LeetCode's layout is present; returns whether it is. Call after every DOM change. */
+  ensure(): boolean;
+  view(): View | null;
+  syncTheme(): void;
+}
+
+/** The Visualize tab in LeetCode's left panel, with an overlay over that panel's content. */
+export function createTab(scan: () => Candidate[]): Tab {
+  let button: HTMLElement | null = null;
+  let overlay: { host: HTMLElement; view: View; pane: Element; layout: Element; ro: ResizeObserver } | null = null;
+  let flipped: Element | null = null;
+  const watched = new WeakSet<Element>();
+
+  const close = () => {
+    if (!overlay) return;
+    overlay.ro.disconnect();
+    overlay.view.destroy();
+    overlay.host.remove();
+    overlay = null;
+    if (flipped) {
+      flipped.classList.remove(UNSELECTED);
+      flipped.classList.add(SELECTED);
+      flipped = null;
+    }
+    button?.classList.remove(SELECTED);
+    button?.classList.add(UNSELECTED);
+  };
+
+  /** The visible content pane belonging to the tabset: matched by layout path, else by geometry. */
+  const findPane = (tabset: Element, layout: Element): Element | null => {
+    const panes = [...layout.querySelectorAll('.flexlayout__tab')].filter(isVisible);
+    const path = tabset.querySelector('.flexlayout__tab_button[data-layout-path]')?.getAttribute('data-layout-path');
+    const prefix = path?.replace(/\/tb\d+$/, '');
+    const byPath = prefix && panes.find((p) => p.getAttribute('data-layout-path')?.startsWith(prefix + '/t'));
+    if (byPath) return byPath;
+    const t = tabset.getBoundingClientRect();
+    return (
+      panes
+        .map((p) => ({ p, r: p.getBoundingClientRect() }))
+        .filter(({ r }) => r.top >= t.top - 1 && r.left < t.right && r.right > t.left)
+        .sort((a, b) => Math.abs(a.r.left - t.left) - Math.abs(b.r.left - t.left))[0]?.p ?? null
+    );
+  };
+
+  const position = () => {
+    if (!overlay) return;
+    const pane = overlay.pane;
+    if (!pane.isConnected || !isVisible(pane)) {
+      const tabset = findTabset();
+      const next = tabset && findPane(tabset, overlay.layout);
+      if (!next) return close();
+      overlay.ro.unobserve(pane);
+      overlay.ro.observe(next);
+      overlay.pane = next;
+    }
+    const p = overlay.pane.getBoundingClientRect();
+    const l = overlay.layout.getBoundingClientRect();
+    Object.assign(overlay.host.style, {
+      left: `${p.left - l.left + overlay.layout.scrollLeft}px`,
+      top: `${p.top - l.top + overlay.layout.scrollTop}px`,
+      width: `${p.width}px`,
+      height: `${p.height}px`,
+    });
+  };
+
+  const open = () => {
+    const tabset = findTabset();
+    const layout = tabset?.closest('.flexlayout__layout');
+    const pane = tabset && layout && findPane(tabset, layout);
+    if (!tabset || !layout || !pane || !button) return;
+    if (overlay) return;
+    flipped = [...tabset.querySelectorAll(`.${SELECTED}`)].find((b) => b !== button) ?? null;
+    flipped?.classList.remove(SELECTED);
+    flipped?.classList.add(UNSELECTED);
+    button.classList.remove(UNSELECTED);
+    button.classList.add(SELECTED);
+
+    const { host, root } = createHost('overlay');
+    host.className = 'lcv-overlay';
+    Object.assign(host.style, { position: 'absolute', zIndex: '50' });
+    syncTheme(host);
+    const container = document.createElement('div');
+    container.className = 'tab-view';
+    root.append(container);
+    layout.append(host);
+    const view = createView(container, scan);
+    const ro = new ResizeObserver(position);
+    ro.observe(pane);
+    ro.observe(layout);
+    overlay = { host, view, pane, layout, ro };
+    position();
+    view.refresh();
+  };
+
+  window.addEventListener('resize', position);
+
+  return {
+    ensure() {
+      const tabset = findTabset();
+      const container = tabset?.querySelector('.flexlayout__tabset_tabbar_inner_tab_container');
+      if (!tabset || !container) {
+        close();
+        return false;
+      }
+      if (!button || !container.contains(button)) {
+        // React re-rendered (or we navigated): drop stale pieces and inject again.
+        close();
+        document.querySelectorAll(`[${TAB_ATTR}]`).forEach((b) => b.remove());
+        const template = container.querySelector('.flexlayout__tab_button');
+        if (!template) return false;
+        button = makeButton(template);
+        button.addEventListener('click', (e) => {
+          e.stopPropagation();
+          open();
+        });
+        if (!watched.has(container)) {
+          watched.add(container);
+          // A native tab click closes our overlay before React handles it.
+          container.addEventListener(
+            'click',
+            (e) => {
+              const target = (e.target as Element).closest('.flexlayout__tab_button');
+              if (target && !target.hasAttribute(TAB_ATTR)) close();
+            },
+            true,
+          );
+        }
+        container.append(button);
+      }
+      position();
+      return true;
+    },
+    view: () => overlay?.view ?? null,
+    syncTheme: () => overlay && syncTheme(overlay.host),
+  };
+}

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- A stand-in for LeetCode's problem page layout (flexlayout-react), based on notes taken from the
+     real page. A small script plays React: clicking a native tab re-renders the tab classes and panes,
+     and does nothing when the clicked tab is already selected. -->
+<html lang="en" class="light">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Path Sum fixture</title>
+    <style>
+      body { margin: 0; font-family: sans-serif; }
+      .flexlayout__layout { position: absolute; inset: 0; overflow: hidden; }
+      .flexlayout__tabset { position: absolute; height: 36px; display: flex; align-items: center; background: #f5f5f5; }
+      .flexlayout__tabset_tabbar_inner_tab_container { display: flex; gap: 4px; }
+      .flexlayout__tab_button { padding: 6px 10px; cursor: pointer; display: flex; align-items: center; }
+      .flexlayout__tab_button--selected { font-weight: bold; border-bottom: 2px solid #333; }
+      .flexlayout__tab_button svg { width: 14px; height: 14px; margin-right: 4px; }
+      .flexlayout__tab { position: absolute; overflow: auto; padding: 8px; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <div id="__next">
+      <div class="flexlayout__layout">
+        <div class="flexlayout__tabset" style="left: 0; top: 0; width: 640px">
+          <div class="flexlayout__tabset_tabbar_outer"><div class="flexlayout__tabset_tabbar_inner">
+            <div class="flexlayout__tabset_tabbar_inner_tab_container" id="left-tabs"></div>
+          </div></div>
+        </div>
+        <div class="flexlayout__tabset" style="left: 650px; top: 0; width: 600px">
+          <div class="flexlayout__tabset_tabbar_outer"><div class="flexlayout__tabset_tabbar_inner">
+            <div class="flexlayout__tabset_tabbar_inner_tab_container">
+              <div class="flexlayout__tab_button flexlayout__tab_button_top flexlayout__tab_button--selected" data-layout-path="/ts1/tb0">
+                <div class="flexlayout__tab_button_content"><div id="testcase_tab">Testcase</div></div>
+              </div>
+            </div>
+          </div></div>
+        </div>
+        <div class="flexlayout__tab" data-layout-path="/ts0/t0" style="left: 0; top: 36px; width: 640px; height: 560px">
+          <p>Given the root of a binary tree and an integer targetSum...</p>
+          <pre><strong>Input:</strong> root = [5,4,8,11,null,13,4], targetSum = 22</pre>
+        </div>
+        <div class="flexlayout__tab" data-layout-path="/ts0/t1" style="left: 0; top: 36px; width: 640px; height: 560px; display: none">
+          <pre>dp = [0] * (n + 1)</pre>
+        </div>
+        <div class="flexlayout__tab" data-layout-path="/ts1/t0" style="left: 650px; top: 36px; width: 600px; height: 300px">
+          <div>
+            <div>root =</div>
+            <div><div contenteditable="true" id="arg-root">[5,4,8]</div></div>
+          </div>
+          <div>
+            <div>targetSum =</div>
+            <div><div contenteditable="true" id="arg-target">22</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      const TABS = ['Description', 'Editorial'];
+      let selected = 0;
+      const icon = '<svg viewBox="0 0 10 10" class="tab-icon"><rect width="10" height="10"/></svg>';
+      function render() {
+        const c = document.getElementById('left-tabs');
+        // Re-render only our own buttons, as React would; foreign nodes in the container are left alone.
+        c.querySelectorAll('[data-layout-path^="/ts0/"]').forEach((n) => n.remove());
+        const first = c.firstChild; // native buttons go before anything else in the container
+        TABS.forEach((label, i) => {
+          const b = document.createElement('div');
+          b.className = 'flexlayout__tab_button flexlayout__tab_button_top ' + (i === selected ? 'flexlayout__tab_button--selected' : 'flexlayout__tab_button--unselected');
+          b.setAttribute('data-layout-path', '/ts0/tb' + i);
+          b.innerHTML = '<div class="flexlayout__tab_button_content"><div id="' + label.toLowerCase() + '_tab">' + icon + label + '</div></div>';
+          b.addEventListener('click', () => {
+            if (i === selected) return; // React: no state change, no re-render
+            selected = i;
+            render();
+          });
+          c.insertBefore(b, first);
+        });
+        document.querySelectorAll('.flexlayout__tab[data-layout-path^="/ts0/"]').forEach((p, i) => (p.style.display = i === selected ? '' : 'none'));
+      }
+      render();
+      // Test hook: a full re-render that wipes the container, like a layout reset.
+      window.resetLayout = () => { document.getElementById('left-tabs').replaceChildren(); render(); };
+    </script>
+  </body>
+</html>
