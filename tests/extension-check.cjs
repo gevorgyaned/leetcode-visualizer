@@ -22,6 +22,7 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${
   const opts = await sr('.found option').allTextContents();
   check('test case listed first', /^root = \[1,2,3,null,4\] \(test case\)/.test(opts[0] || ''), JSON.stringify(opts));
   check('code editor ignored', !opts.some((o) => o.includes('[0]')));
+  check('editorial code ignored', !opts.some((o) => o.startsWith('dp = ') || o.startsWith('[] ')), JSON.stringify(opts));
   check('example offered', opts.some((o) => o.startsWith('edges = ')));
   check('tree drawn with 4 nodes', (await sr('svg .node').count()) === 4);
   const edgesIdx = opts.findIndex((o) => o.startsWith('edges = '));
@@ -48,7 +49,7 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${
   // selection wins
   await sr('.close').click();
   await p.evaluate(() => {
-    const pre = document.querySelector('pre');
+    const pre = document.querySelector('.description pre');
     const r = document.createRange();
     const t = pre.childNodes[1];
     const i = t.textContent.indexOf('[[');
@@ -68,6 +69,11 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${
   await e.addScriptTag({ path: script });
   await e.locator('#lcv-host .launch').click();
   check('empty page shows hint', await e.locator('#lcv-host .hint').isVisible());
+  // not a problem page: no button
+  const np = await b.newPage();
+  await np.goto('file://' + path.join(repo, 'tests/fixtures/not-a-problem.html'));
+  await np.addScriptTag({ path: script });
+  check('button hidden off problem pages', !(await np.locator('#lcv-host .launch').isVisible()));
   check('no page errors', errs.length === 0, errs.join('; '));
   console.log(results.join('\n'));
   if (results.some((r) => r.startsWith('FAIL'))) process.exitCode = 1;

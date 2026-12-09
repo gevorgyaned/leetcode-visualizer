@@ -11,6 +11,11 @@
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
 
+/* `all: initial` above would otherwise override the browser's [hidden] rule for the host. */
+:host([hidden]) {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
 }

@@ -92,3 +92,15 @@ export function mergeCandidates(lists: Candidate[][]): Candidate[] {
   }
   return out;
 }
+
+/**
+ * Reads candidates from a problem's example text, looking only at `Input:` lines, so code blocks
+ * (editorials, solutions) that happen to contain array literals are ignored.
+ */
+export function extractExampleCandidates(text: string): Candidate[] {
+  return text
+    .split('\n')
+    .map((line) => /^\s*Input\s*:(.*)$/i.exec(line)?.[1])
+    .filter((rest): rest is string => rest !== undefined)
+    .flatMap((rest) => extractCandidates(rest, 'example'));
+}

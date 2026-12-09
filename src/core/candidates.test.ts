@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractCandidates, guessKind, mergeCandidates } from './candidates';
+import { extractCandidates, extractExampleCandidates, guessKind, mergeCandidates } from './candidates';
 
 describe('extractCandidates', () => {
   it('finds a labelled tree in example text', () => {
@@ -50,5 +50,17 @@ describe('mergeCandidates', () => {
     const a = extractCandidates('[1, 2]', 'selection');
     const b = extractCandidates('root = [1,2]', 'example');
     expect(mergeCandidates([a, b])).toEqual(a);
+  });
+});
+
+describe('extractExampleCandidates', () => {
+  it('reads only Input: lines, so solution code is ignored', () => {
+    const text = 'dp = [0] * (n + 1)\ngraph = [[] for _ in range(n)]\nInput: root = [1,2,3]\nOutput: [1,3]';
+    expect(extractExampleCandidates(text).map((c) => c.input)).toEqual(['[1,2,3]']);
+  });
+
+  it('handles several parameters on the Input line', () => {
+    const c = extractExampleCandidates('Input: n = 3, edges = [[0,1],[1,2]], start = [0]');
+    expect(c.map((x) => x.name)).toEqual(['edges', 'start']);
   });
 });

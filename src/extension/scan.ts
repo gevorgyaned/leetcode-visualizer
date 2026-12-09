@@ -1,8 +1,8 @@
-import { extractCandidates, mergeCandidates, type Candidate } from '../core/candidates';
+import { extractCandidates, extractExampleCandidates, mergeCandidates, type Candidate } from '../core/candidates';
 
 /** Editable areas that may hold a test case. Code editors match too, but strict mode rejects code. */
 const EDITABLE = '[contenteditable="true"], textarea, .cm-content, .view-lines';
-/** Where problem examples usually live. */
+/** Where problem examples usually live. Only their `Input:` lines are read. */
 const EXAMPLES = 'pre, [class*="example"]';
 
 function selectedText(doc: Document): string {
@@ -38,6 +38,6 @@ export function scanPage(doc: Document, exclude: Element): Candidate[] {
     .flatMap((el) => extractCandidates(textOf(el), 'testcase', { strict: true, name: labelFor(el) }));
   const examples = [...doc.querySelectorAll(EXAMPLES)]
     .filter(outside)
-    .flatMap((el) => extractCandidates(textOf(el), 'example'));
+    .flatMap((el) => extractExampleCandidates(textOf(el)));
   return mergeCandidates([selection, editors, examples]);
 }
