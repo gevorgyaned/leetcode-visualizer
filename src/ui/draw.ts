@@ -3,14 +3,21 @@ import { parseTree } from '../core/tree';
 import { ParseError } from '../core/types';
 import { renderGraph } from './renderGraph';
 import { renderTree } from './renderTree';
-import type { AppState } from './urlState';
+
+/** What to draw and how to read it. */
+export interface AppState {
+  kind: 'tree' | 'graph';
+  input: string;
+  directed: boolean;
+  format: 'auto' | 'edges' | 'adjacency';
+}
 
 export type DrawResult =
   | { ok: true; empty: boolean; summary: string }
   | { ok: false; error: Error };
 
 export interface Drawer {
-  draw(state: Pick<AppState, 'kind' | 'input' | 'directed' | 'format'>): DrawResult;
+  draw(state: AppState): DrawResult;
   destroy(): void;
 }
 

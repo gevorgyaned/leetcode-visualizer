@@ -1,13 +1,12 @@
 # LeetCode Visualizer
 
-Paste a LeetCode test case, see the data structure.
+A Chrome and Firefox extension that draws the trees and graphs in your LeetCode test cases,
+right on the problem page.
 
 - **Binary trees** — level-order arrays like `[1,2,3,null,4]`
 - **Graphs** — edge lists `[[0,1],[1,2]]` (optional weight: `[[0,1,5]]`) or adjacency lists `[[1,2],[0],[0]]`, directed or undirected
 
-The input is stored in the URL, so you can share a link to a specific test case.
-
-## Browser extension (Chrome and Firefox)
+## How it works
 
 The extension adds a **Visualize** tab next to Description, Editorial and Solutions on LeetCode
 problem pages. It draws the tree or graph parameters of your current test case, and redraws as you
@@ -21,7 +20,7 @@ corner instead, opening the same view in a panel you can drag and resize.
 
 ```bash
 npm install
-npm run build:extension   # both browsers: dist-extension/chrome/ and dist-extension/firefox/
+npm run build             # both browsers: dist-extension/chrome/ and dist-extension/firefox/
 npm run build:chrome      # or just one
 npm run build:firefox
 ```
@@ -51,18 +50,18 @@ signed by Mozilla (an unlisted upload to addons.mozilla.org is enough). Firefox 
 
 ```bash
 npm install
-npm run dev     # local dev server
-npm test        # unit tests
-npm run build   # production build into dist/
-npm run build:extension        # extension for Chrome and Firefox into dist-extension/
-node tests/extension-check.cjs # browser check for the extension (needs Playwright)
+npm test                       # unit tests
+npm run build                  # both extensions into dist-extension/chrome and dist-extension/firefox
+node tests/extension-check.cjs # browser check against LeetCode-like fixtures (needs Playwright)
 ```
 
-Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+Every push and pull request runs the tests and builds both extensions
+(`.github/workflows/build.yml`); the builds are attached to the run as artifacts.
 
 ## Layout
 
-- `src/core/` — DOM-free parsers and layout (reusable for a future browser extension)
-- `src/ui/` — SVG rendering, input panel, URL state
+- `src/core/` — DOM-free parsers, layout, test-case extraction and LeetCode parameter types
+- `src/ui/` — SVG rendering of trees and graphs, and their styles
 - `src/extension/` — content script: the Visualize tab, the floating fallback, page scanning, problem metadata
 - `extension/` — the extension manifest (per-browser additions are in `vite.extension.config.ts`) and icons
+- `tests/` — browser check and its fixture pages

@@ -1,4 +1,4 @@
-/* Drawing styles shared by the site and the extension panel.
+/* Drawing styles for the tree and graph SVGs.
    Expects --ink, --paper, --panel, --highlight and --mono custom properties. */
 
 .edges line,

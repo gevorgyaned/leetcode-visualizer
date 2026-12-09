@@ -1,6 +1,5 @@
 import type { Candidate } from '../core/candidates';
-import { createDrawer, renderError } from '../ui/draw';
-import type { AppState } from '../ui/urlState';
+import { createDrawer, renderError, type AppState } from '../ui/draw';
 
 const TEMPLATE = `
 <div class="view">
