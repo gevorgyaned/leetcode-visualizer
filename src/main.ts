@@ -1,9 +1,5 @@
 import './ui/style.css';
-import { parseGraph } from './core/graph';
-import { parseTree } from './core/tree';
-import { ParseError } from './core/types';
-import { renderGraph } from './ui/renderGraph';
-import { renderTree } from './ui/renderTree';
+import { createDrawer, renderError } from './ui/draw';
 import { decodeState, encodeState, type AppState } from './ui/urlState';
 
 const EXAMPLES: Record<AppState['kind'], { label: string; input: string; directed?: boolean }[]> = {
@@ -39,8 +35,7 @@ const copyBtn = $<HTMLButtonElement>('copy');
 const kindRadios = [...document.querySelectorAll<HTMLInputElement>('input[name="kind"]')];
 
 let state: AppState = decodeState(location.hash) ?? { kind: 'tree', input: EXAMPLES.tree[0].input, directed: false, format: 'auto' };
-let stopSim = () => {};
-let drawnKind: AppState['kind'] | null = null;
+const drawer = createDrawer(svg);
 
 function syncControls() {
   kindRadios.forEach((r) => (r.checked = r.value === state.kind));
@@ -63,68 +58,17 @@ function syncControls() {
   );
 }
 
-function showError(err: ParseError) {
-  const before = state.input.slice(0, err.index);
-  const line = before.split('\n').length;
-  const lineStart = before.lastIndexOf('\n') + 1;
-  const lineEnd = state.input.indexOf('\n', err.index);
-  const lineText = state.input.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
-  const col = err.index - lineStart;
-
-  errorBox.replaceChildren();
-  const msg = document.createElement('p');
-  msg.textContent = `${err.message} (line ${line}, column ${col + 1}).`;
-  const pre = document.createElement('pre');
-  pre.textContent = `${lineText}\n${' '.repeat(col)}^`;
-  errorBox.append(msg, pre);
-  errorBox.hidden = false;
-  input.setAttribute('aria-invalid', 'true');
-}
-
 function draw() {
-  errorBox.hidden = true;
-  svg.classList.remove('stale');
-  input.removeAttribute('aria-invalid');
-  detected.textContent = '';
-  try {
-    if (state.kind === 'tree') {
-      const root = parseTree(state.input);
-      stopSim();
-      stopSim = () => {};
-      renderTree(svg, root);
-      empty.hidden = root !== null;
-    } else {
-      const g = parseGraph(state.input, state.directed, state.format === 'auto' ? undefined : state.format);
-      stopSim();
-      stopSim = renderGraph(svg, g, state.directed);
-      empty.hidden = g.nodes.length > 0;
-      if (g.nodes.length > 0) {
-        const what = g.format === 'edges' ? 'an edge list' : 'an adjacency list';
-        detected.textContent = `Reading this as ${what}: ${g.nodes.length} nodes, ${g.edges.length} edges.`;
-      }
-    }
-    svg.classList.toggle('graph-view', state.kind === 'graph');
-    drawnKind = state.kind;
-  } catch (e) {
-    if (e instanceof ParseError) {
-      showError(e);
-    } else {
-      console.error(e);
-      errorBox.replaceChildren(Object.assign(document.createElement('p'), {
-        textContent: `This input couldn't be drawn: ${e instanceof Error ? e.message : String(e)}`,
-      }));
-      errorBox.hidden = false;
-    }
-    // Keep the last good drawing (faded) while the user is mid-edit, but never show the other kind's drawing.
-    if (drawnKind === state.kind) {
-      svg.classList.add('stale');
-    } else {
-      stopSim();
-      stopSim = () => {};
-      svg.replaceChildren();
-      drawnKind = null;
-      empty.hidden = true;
-    }
+  const result = drawer.draw(state);
+  detected.textContent = result.ok ? result.summary : '';
+  errorBox.hidden = result.ok;
+  if (result.ok) {
+    input.removeAttribute('aria-invalid');
+    empty.hidden = !result.empty;
+  } else {
+    renderError(errorBox, result.error, state.input);
+    input.setAttribute('aria-invalid', 'true');
+    empty.hidden = true;
   }
 }
 
