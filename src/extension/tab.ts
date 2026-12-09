@@ -32,6 +32,35 @@ function findTabset(): Element | null {
   return null;
 }
 
+/**
+ * Moves the pane's edges in from under the panel's border. LeetCode draws a border round each
+ * panel and the pane runs under it; an edge only moves when the pane reaches that border.
+ */
+const insideBorder = (pane: DOMRect, panel: Element) => {
+  const r = panel.getBoundingClientRect();
+  const cs = getComputedStyle(panel);
+  const w = (v: string) => parseFloat(v) || 0;
+  const [bl, bt, br, bb] = [cs.borderLeftWidth, cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth].map(w);
+  const under = (a: number, b: number, width: number) => width > 0 && Math.abs(a - b) <= width + 1;
+  return {
+    left: under(pane.left, r.left, bl) ? Math.max(pane.left, r.left + bl) : pane.left,
+    top: under(pane.top, r.top, bt) ? Math.max(pane.top, r.top + bt) : pane.top,
+    right: under(pane.right, r.right, br) ? Math.min(pane.right, r.right - br) : pane.right,
+    bottom: under(pane.bottom, r.bottom, bb) ? Math.min(pane.bottom, r.bottom - bb) : pane.bottom,
+  };
+};
+
+/** Bottom corner radii that follow the inside curve of the panel's border. */
+const innerRadii = (el: Element) => {
+  const cs = getComputedStyle(el);
+  const w = (v: string) => parseFloat(v) || 0;
+  const inset = (radius: string, side: string) => `${Math.max(0, w(radius) - w(side))}px`;
+  return {
+    borderBottomLeftRadius: inset(cs.borderBottomLeftRadius, cs.borderLeftWidth),
+    borderBottomRightRadius: inset(cs.borderBottomRightRadius, cs.borderRightWidth),
+  };
+};
+
 /** Parses `rgb()` / `rgba()` from getComputedStyle; null for anything else. */
 function parseColor(c: string): [number, number, number, number] | null {
   const m = /rgba?\(([^)]+)\)/.exec(c);
@@ -114,7 +143,14 @@ export interface Tab {
 /** The Visualize tab in LeetCode's left panel, with an overlay over that panel's content. */
 export function createTab(scan: () => Candidate[]): Tab {
   let button: HTMLElement | null = null;
-  let overlay: { host: HTMLElement; view: View; pane: Element; layout: Element; ro: ResizeObserver } | null = null;
+  let overlay: {
+    host: HTMLElement;
+    view: View;
+    pane: Element;
+    tabset: Element;
+    layout: Element;
+    ro: ResizeObserver;
+  } | null = null;
   let flipped: Element | null = null;
   const watched = new WeakSet<Element>();
 
@@ -171,14 +207,17 @@ export function createTab(scan: () => Candidate[]): Tab {
       overlay.ro.unobserve(pane);
       overlay.ro.observe(next);
       overlay.pane = next;
+      overlay.tabset = tabset!;
     }
     const p = overlay.pane.getBoundingClientRect();
     const l = overlay.layout.getBoundingClientRect();
+    const { left, top, right, bottom } = insideBorder(p, overlay.tabset);
     Object.assign(overlay.host.style, {
-      left: `${p.left - l.left + overlay.layout.scrollLeft}px`,
-      top: `${p.top - l.top + overlay.layout.scrollTop}px`,
-      width: `${p.width}px`,
-      height: `${p.height}px`,
+      left: `${left - l.left + overlay.layout.scrollLeft}px`,
+      top: `${top - l.top + overlay.layout.scrollTop}px`,
+      width: `${Math.max(0, right - left)}px`,
+      height: `${Math.max(0, bottom - top)}px`,
+      ...innerRadii(overlay.tabset),
     });
   };
 
@@ -196,15 +235,7 @@ export function createTab(scan: () => Candidate[]): Tab {
 
     const { host, root } = createHost('overlay');
     host.className = 'lcv-overlay';
-    // Round the bottom corners like the panel underneath.
-    const ts = getComputedStyle(tabset);
-    Object.assign(host.style, {
-      position: 'absolute',
-      zIndex: '50',
-      overflow: 'hidden',
-      borderBottomLeftRadius: ts.borderBottomLeftRadius,
-      borderBottomRightRadius: ts.borderBottomRightRadius,
-    });
+    Object.assign(host.style, { position: 'absolute', zIndex: '50', overflow: 'hidden' });
     syncTheme(host);
     const container = document.createElement('div');
     container.className = 'tab-view';
@@ -214,7 +245,7 @@ export function createTab(scan: () => Candidate[]): Tab {
     const ro = new ResizeObserver(position);
     ro.observe(pane);
     ro.observe(layout);
-    overlay = { host, view, pane, layout, ro };
+    overlay = { host, view, pane, tabset, layout, ro };
     position();
     view.refresh();
   };

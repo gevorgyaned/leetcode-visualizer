@@ -216,6 +216,34 @@ const near = (a, b) => Math.abs(a - b) <= 2;
   const radius = await overlay.evaluate((h) => getComputedStyle(h).borderBottomLeftRadius);
   check('overlay corners match the panel', radius === '8px', radius);
 
+  // Like LeetCode: the panel has a 1px border round it and the pane runs under that border.
+  // The overlay must stay inside the border so the panel's outline shows all the way round.
+  await btnText('Description').click();
+  await p.waitForTimeout(200);
+  await p.evaluate(() => {
+    const ts = document.querySelector('.flexlayout__tabset');
+    Object.assign(ts.style, { height: '596px', alignItems: 'flex-start', border: '1px solid #d9d9d9', boxSizing: 'border-box' });
+    Object.assign(document.querySelector('[data-layout-path="/ts0/t0"]').style, { top: '36px', height: '560px' });
+  });
+  await tabBtn.click();
+  await p.waitForTimeout(300);
+  const fit = await p.evaluate(() => {
+    const o = document.querySelector('.lcv-overlay').getBoundingClientRect();
+    const t = document.querySelector('.flexlayout__tabset').getBoundingClientRect();
+    return { o: [o.left, o.right, o.bottom], t: [t.left, t.right, t.bottom], r: getComputedStyle(document.querySelector('.lcv-overlay')).borderBottomRightRadius };
+  });
+  check(
+    'overlay stays inside the panel border',
+    fit.o[0] === fit.t[0] + 1 && fit.o[1] === fit.t[1] - 1 && fit.o[2] === fit.t[2] - 1,
+    JSON.stringify(fit),
+  );
+  check('overlay corners follow the inside of the border', fit.r === '7px', fit.r);
+  await btnText('Description').click();
+  await p.waitForTimeout(200);
+  await p.evaluate(() => {
+    document.querySelector('.flexlayout__tabset').style.cssText = 'left: 0; top: 0; width: 640px; border-radius: 8px';
+  });
+
   // Keyboard: the tab can be focused and opened with Enter
   await btnText('Description').click();
   await p.waitForTimeout(300);
