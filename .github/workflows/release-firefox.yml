@@ -66,6 +66,11 @@ jobs:
         run: |
           xpi=$(ls web-ext-artifacts/*.xpi | head -n 1)
           cp "$xpi" "leetcode-visualizer-$GITHUB_REF_NAME.xpi"
-          gh release create "$GITHUB_REF_NAME" "leetcode-visualizer-$GITHUB_REF_NAME.xpi" \
-            --title "$GITHUB_REF_NAME" \
-            --notes "Signed Firefox add-on. Open the .xpi in Firefox 140 or newer to install it."
+          # The release may already exist if the tag was created from GitHub's Releases page.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "leetcode-visualizer-$GITHUB_REF_NAME.xpi" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "leetcode-visualizer-$GITHUB_REF_NAME.xpi" \
+              --title "$GITHUB_REF_NAME" \
+              --notes "Signed Firefox add-on. Open the .xpi in Firefox 140 or newer to install it."
+          fi
