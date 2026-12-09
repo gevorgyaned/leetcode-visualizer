@@ -1,0 +1,57 @@
+/* Drawing styles shared by the site and the extension panel.
+   Expects --ink, --paper, --panel, --highlight and --mono custom properties. */
+
+.edges line,
+.edges path {
+  stroke: var(--ink);
+  stroke-width: 1.75;
+}
+
+.arrowhead {
+  fill: var(--ink);
+}
+
+.weight {
+  font: 600 12px var(--mono);
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+}
+
+.node circle {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.node text {
+  font: 600 14px var(--mono);
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.node text.small {
+  font-size: 11px;
+}
+
+.graph-view .node {
+  cursor: grab;
+}
+
+svg.stale {
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  svg.stale {
+    transition: none;
+  }
+}
+
+.node:hover circle,
+.node.active circle {
+  fill: var(--highlight);
+}
+
