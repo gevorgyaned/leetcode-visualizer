@@ -1,0 +1,71 @@
+name: Release Firefox add-on
+
+# Push a tag like v0.1.1 (made by `npm version patch`) to sign the Firefox add-on on
+# addons.mozilla.org as an unlisted, self-distributed add-on and attach the signed .xpi to a
+# GitHub Release. Needs repository secrets AMO_JWT_ISSUER and AMO_JWT_SECRET (an AMO API key).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - run: npm run build:firefox
+
+      # AMO asks for the original source of bundled code.
+      - name: Package the source code
+        run: git archive --format=zip --output=source.zip HEAD
+
+      - name: Sign on addons.mozilla.org (unlisted)
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::error::Add the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets first (see README)."
+            exit 1
+          fi
+          npx --yes web-ext@8 sign \
+            --channel=unlisted \
+            --source-dir=dist-extension/firefox \
+            --artifacts-dir=web-ext-artifacts \
+            --upload-source-code=source.zip \
+            --approval-timeout=900000
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leetcode-visualizer-firefox-signed
+          path: web-ext-artifacts/*.xpi
+
+      - name: Attach the signed add-on to a GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          xpi=$(ls web-ext-artifacts/*.xpi | head -n 1)
+          cp "$xpi" "leetcode-visualizer-$GITHUB_REF_NAME.xpi"
+          gh release create "$GITHUB_REF_NAME" "leetcode-visualizer-$GITHUB_REF_NAME.xpi" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Signed Firefox add-on. Open the .xpi in Firefox 140 or newer to install it."

@@ -36,15 +36,18 @@ Each push to `main` also builds both: download `leetcode-visualizer-chrome` or
 
 After rebuilding, press the reload icon on the extension's card.
 
-### Install in Firefox (temporary add-on)
+### Install in Firefox
 
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on…** and pick `dist-extension/firefox/manifest.json`.
-3. Open any LeetCode problem and click the **Visualize** tab. If nothing appears, open
-   `about:addons` → LeetCode Visualizer → **Permissions** and allow access to leetcode.com.
+Requires Firefox 140 or newer.
 
-Firefox removes temporary add-ons when it restarts. To keep it installed, the add-on has to be
-signed by Mozilla (an unlisted upload to addons.mozilla.org is enough). Firefox 128 or newer is required.
+**Signed release (stays installed):** download the `.xpi` from the latest
+[GitHub Release](../../releases) and open it in Firefox (drag it into a window, or
+File → Open File), then click **Add**. If the tab doesn't appear on LeetCode, open
+`about:addons` → LeetCode Visualizer → **Permissions** and allow access to leetcode.com.
+
+**For development (temporary):** open `about:debugging#/runtime/this-firefox`, click
+**Load Temporary Add-on…** and pick `dist-extension/firefox/manifest.json`. Firefox removes it
+when it restarts.
 
 ## Development
 
@@ -57,6 +60,31 @@ node tests/extension-check.cjs # browser check against LeetCode-like fixtures (n
 
 Every push and pull request runs the tests and builds both extensions
 (`.github/workflows/build.yml`); the builds are attached to the run as artifacts.
+
+## Releasing the Firefox add-on
+
+Firefox only keeps add-ons that Mozilla has signed. Releases are signed as an **unlisted**
+add-on on addons.mozilla.org (AMO): signed automatically, not shown in the public store.
+
+One-time setup:
+
+1. Sign in at [addons.mozilla.org](https://addons.mozilla.org/developers/) and accept the
+   developer agreement.
+2. Create an API key at [Manage API Keys](https://addons.mozilla.org/developers/addon/api/key/).
+3. In this repository's **Settings → Secrets and variables → Actions**, add two secrets:
+   `AMO_JWT_ISSUER` (the JWT issuer) and `AMO_JWT_SECRET` (the JWT secret).
+
+Each release:
+
+```bash
+npm version patch   # bumps package.json (the extension's version) and creates a tag like v0.1.1
+git push --follow-tags
+```
+
+The tag runs `.github/workflows/release-firefox.yml`: tests, Firefox build, signing on AMO
+(with the source code attached for review), and a GitHub Release with the signed `.xpi`.
+AMO never signs the same version twice, so every release needs a new version.
+The first release can use the current version: `git tag v0.1.0 && git push origin v0.1.0`.
 
 ## Layout
 

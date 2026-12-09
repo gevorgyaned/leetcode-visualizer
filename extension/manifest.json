@@ -1,7 +1,6 @@
 {
   "manifest_version": 3,
   "name": "LeetCode Visualizer",
-  "version": "0.1.0",
   "description": "Draw the binary tree or graph in your LeetCode test case, right on the problem page.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -10,8 +9,12 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://leetcode.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ]

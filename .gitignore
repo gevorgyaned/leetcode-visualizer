@@ -2,3 +2,5 @@ node_modules
 dist
 .superpowers
 dist-extension
+web-ext-artifacts
+source.zip

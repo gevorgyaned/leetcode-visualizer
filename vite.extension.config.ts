@@ -10,22 +10,26 @@ const MANIFEST_EXTRAS: Record<Target, Record<string, unknown>> = {
     browser_specific_settings: {
       gecko: {
         id: 'leetcode-visualizer@gevorgyaned.github.io',
-        strict_min_version: '128.0',
+        // 140 is the first version that understands data_collection_permissions, which AMO requires.
+        strict_min_version: '140.0',
+        data_collection_permissions: { required: ['none'] },
       },
     },
   },
 };
 
-/** Writes the target's manifest.json into the build. */
+/** Writes the target's manifest.json into the build; the version comes from package.json. */
 function manifest(target: Target): Plugin {
   return {
     name: 'lcv-manifest',
     generateBundle() {
       const base = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
+      const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+      const { manifest_version, name, ...rest } = base;
       this.emitFile({
         type: 'asset',
         fileName: 'manifest.json',
-        source: JSON.stringify({ ...base, ...MANIFEST_EXTRAS[target] }, null, 2) + '\n',
+        source: JSON.stringify({ manifest_version, name, version, ...rest, ...MANIFEST_EXTRAS[target] }, null, 2) + '\n',
       });
     },
   };
@@ -40,6 +44,8 @@ export default defineConfig(({ mode }) => {
     plugins: [manifest(mode)],
     build: {
       outDir: `dist-extension/${mode}`,
+      // Readable output for Mozilla's reviewers; Chrome gets the minified build.
+      minify: mode === 'chrome',
       emptyOutDir: true,
       lib: {
         entry: 'src/extension/content.ts',
