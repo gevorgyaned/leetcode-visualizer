@@ -59,18 +59,36 @@ jobs:
           name: leetcode-visualizer-firefox-signed
           path: web-ext-artifacts/*.xpi
 
-      - name: Attach the signed add-on to a GitHub Release
+      # Installed copies check releases/latest/download/updates.json (the manifest's update_url),
+      # so each release carries an updates.json that points at its own signed .xpi.
+      - name: Write updates.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          xpi_name="leetcode-visualizer-$GITHUB_REF_NAME.xpi"
+          cp "$(ls web-ext-artifacts/*.xpi | head -n 1)" "$xpi_name"
+          XPI_NAME="$xpi_name" \
+          XPI_HASH="sha256:$(sha256sum "$xpi_name" | cut -d' ' -f1)" \
+          node -e '
+            const pkg = require("./package.json");
+            const manifest = require("./dist-extension/firefox/manifest.json");
+            const { id } = manifest.browser_specific_settings.gecko;
+            const link = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${process.env.XPI_NAME}`;
+            const updates = { addons: { [id]: { updates: [{ version: pkg.version, update_link: link, update_hash: process.env.XPI_HASH }] } } };
+            require("fs").writeFileSync("updates.json", JSON.stringify(updates, null, 2) + "\n");
+          '
+          cat updates.json
+
+      - name: Attach the signed add-on and updates.json to a GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          xpi=$(ls web-ext-artifacts/*.xpi | head -n 1)
-          cp "$xpi" "leetcode-visualizer-$GITHUB_REF_NAME.xpi"
+          xpi_name="leetcode-visualizer-$GITHUB_REF_NAME.xpi"
           # The release may already exist if the tag was created from GitHub's Releases page.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "leetcode-visualizer-$GITHUB_REF_NAME.xpi" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$xpi_name" updates.json --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "leetcode-visualizer-$GITHUB_REF_NAME.xpi" \
+            gh release create "$GITHUB_REF_NAME" "$xpi_name" updates.json \
               --title "$GITHUB_REF_NAME" \
-              --notes "Signed Firefox add-on. Open the .xpi in Firefox 140 or newer to install it."
+              --notes "Signed Firefox add-on. Open the .xpi in Firefox 140 or newer to install it; later versions install themselves."
           fi

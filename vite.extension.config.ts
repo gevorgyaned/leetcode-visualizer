@@ -13,6 +13,9 @@ const MANIFEST_EXTRAS: Record<Target, Record<string, unknown>> = {
         // 140 is the first version that understands data_collection_permissions, which AMO requires.
         strict_min_version: '140.0',
         data_collection_permissions: { required: ['none'] },
+        // Firefox checks this about once a day and installs newer signed versions on its own.
+        // GitHub serves the newest release's updates.json here (written by release-firefox.yml).
+        update_url: 'https://github.com/gevorgyaned/leetcode-visualizer/releases/latest/download/updates.json',
       },
     },
   },

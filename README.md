@@ -43,9 +43,11 @@ After rebuilding, press the reload icon on the extension's card.
 
 Requires Firefox 140 or newer.
 
-**Signed release (stays installed):** download the `.xpi` from the latest
+**Signed release (stays installed, updates itself):** download the `.xpi` from the latest
 [GitHub Release](../../releases) and open it in Firefox (drag it into a window, or
-File → Open File), then click **Add**. If the tab doesn't appear on LeetCode, open
+File → Open File), then click **Add**. Firefox checks for new releases about once a day and
+installs them on its own (to check now: `about:addons` → gear menu → **Check for Updates**).
+Version 0.1.0 predates automatic updates, so install 0.1.1 or later by hand once. If the tab doesn't appear on LeetCode, open
 `about:addons` → LeetCode Visualizer → **Permissions** and allow access to leetcode.com.
 
 **For development (temporary):** open `about:debugging#/runtime/this-firefox`, click
@@ -85,9 +87,11 @@ git push --follow-tags
 ```
 
 The tag runs `.github/workflows/release-firefox.yml`: tests, Firefox build, signing on AMO
-(with the source code attached for review), and a GitHub Release with the signed `.xpi`.
+(with the source code attached for review), and a GitHub Release with the signed `.xpi` and an
+`updates.json`. The Firefox manifest's `update_url` points at
+`releases/latest/download/updates.json`, so installed copies pick up the newest release. Draft
+and pre-release releases aren't "latest", so they aren't offered as updates.
 AMO never signs the same version twice, so every release needs a new version.
-The first release can use the current version: `git tag v0.1.0 && git push origin v0.1.0`.
 
 ## Layout
 
