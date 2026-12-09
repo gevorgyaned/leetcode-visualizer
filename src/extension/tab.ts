@@ -32,32 +32,57 @@ function findTabset(): Element | null {
   return null;
 }
 
+const px = (v: string) => parseFloat(v) || 0;
+
 /**
- * Moves the pane's edges in from under the panel's border. LeetCode draws a border round each
- * panel and the pane runs under it; an edge only moves when the pane reaches that border.
+ * Elements that can draw the panel's outline: the tabset, the pane, the wrappers round them up to
+ * the layout, and the first few elements inside the pane that span its width and reach its bottom.
  */
-const insideBorder = (pane: DOMRect, panel: Element) => {
-  const r = panel.getBoundingClientRect();
-  const cs = getComputedStyle(panel);
-  const w = (v: string) => parseFloat(v) || 0;
-  const [bl, bt, br, bb] = [cs.borderLeftWidth, cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth].map(w);
-  const under = (a: number, b: number, width: number) => width > 0 && Math.abs(a - b) <= width + 1;
-  return {
-    left: under(pane.left, r.left, bl) ? Math.max(pane.left, r.left + bl) : pane.left,
-    top: under(pane.top, r.top, bt) ? Math.max(pane.top, r.top + bt) : pane.top,
-    right: under(pane.right, r.right, br) ? Math.min(pane.right, r.right - br) : pane.right,
-    bottom: under(pane.bottom, r.bottom, bb) ? Math.min(pane.bottom, r.bottom - bb) : pane.bottom,
-  };
+const frameCandidates = (pane: Element, tabset: Element, layout: Element): Element[] => {
+  const out = new Set<Element>();
+  for (const start of [tabset, pane]) {
+    for (let e: Element | null = start; e && e !== layout; e = e.parentElement) out.add(e);
+  }
+  const pr = pane.getBoundingClientRect();
+  let e: Element | null = pane.firstElementChild;
+  for (let depth = 0; e && depth < 4; depth++, e = e.firstElementChild) {
+    const r = e.getBoundingClientRect();
+    if (Math.abs(r.left - pr.left) > 2 || Math.abs(r.right - pr.right) > 2 || Math.abs(r.bottom - pr.bottom) > 2) break;
+    out.add(e);
+  }
+  return [...out];
 };
 
-/** Bottom corner radii that follow the inside curve of the panel's border. */
-const innerRadii = (el: Element) => {
-  const cs = getComputedStyle(el);
-  const w = (v: string) => parseFloat(v) || 0;
-  const inset = (radius: string, side: string) => `${Math.max(0, w(radius) - w(side))}px`;
+/**
+ * The pane's box with its edges moved in from under any border drawn round the panel, and bottom
+ * corners that follow that border's inside curve. LeetCode draws the panel's outline on an element
+ * the pane runs under (or on the pane itself); an edge only moves when it reaches that border.
+ */
+const insideFrame = (pane: Element, tabset: Element, layout: Element) => {
+  const p = pane.getBoundingClientRect();
+  const box = { left: p.left, top: p.top, right: p.right, bottom: p.bottom };
+  const near = (a: number, b: number, width: number) => width > 0 && Math.abs(a - b) <= width + 1;
+  let radiusFrom: Element = tabset;
+  for (const el of frameCandidates(pane, tabset, layout)) {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    const [bl, bt, br, bb] = [cs.borderLeftWidth, cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth].map(px);
+    if (near(p.left, r.left, bl)) box.left = Math.max(box.left, r.left + bl);
+    if (near(p.top, r.top, bt)) box.top = Math.max(box.top, r.top + bt);
+    if (near(p.right, r.right, br)) box.right = Math.min(box.right, r.right - br);
+    if (near(p.bottom, r.bottom, bb)) {
+      box.bottom = Math.min(box.bottom, r.bottom - bb);
+      radiusFrom = el;
+    }
+  }
+  const cs = getComputedStyle(radiusFrom);
+  const inset = (radius: string, side: string) => `${Math.max(0, px(radius) - px(side))}px`;
   return {
-    borderBottomLeftRadius: inset(cs.borderBottomLeftRadius, cs.borderLeftWidth),
-    borderBottomRightRadius: inset(cs.borderBottomRightRadius, cs.borderRightWidth),
+    box,
+    radii: {
+      borderBottomLeftRadius: inset(cs.borderBottomLeftRadius, cs.borderLeftWidth),
+      borderBottomRightRadius: inset(cs.borderBottomRightRadius, cs.borderRightWidth),
+    },
   };
 };
 
@@ -209,15 +234,14 @@ export function createTab(scan: () => Candidate[]): Tab {
       overlay.pane = next;
       overlay.tabset = tabset!;
     }
-    const p = overlay.pane.getBoundingClientRect();
     const l = overlay.layout.getBoundingClientRect();
-    const { left, top, right, bottom } = insideBorder(p, overlay.tabset);
+    const { box, radii } = insideFrame(overlay.pane, overlay.tabset, overlay.layout);
     Object.assign(overlay.host.style, {
-      left: `${left - l.left + overlay.layout.scrollLeft}px`,
-      top: `${top - l.top + overlay.layout.scrollTop}px`,
-      width: `${Math.max(0, right - left)}px`,
-      height: `${Math.max(0, bottom - top)}px`,
-      ...innerRadii(overlay.tabset),
+      left: `${box.left - l.left + overlay.layout.scrollLeft}px`,
+      top: `${box.top - l.top + overlay.layout.scrollTop}px`,
+      width: `${Math.max(0, box.right - box.left)}px`,
+      height: `${Math.max(0, box.bottom - box.top)}px`,
+      ...radii,
     });
   };
 

@@ -244,6 +244,48 @@ const near = (a, b) => Math.abs(a - b) <= 2;
     document.querySelector('.flexlayout__tabset').style.cssText = 'left: 0; top: 0; width: 640px; border-radius: 8px';
   });
 
+  // The outline can also be drawn by the pane itself, or by a wrapper inside it.
+  const paneSel = '[data-layout-path="/ts0/t0"]';
+  for (const where of ['pane', 'wrapper']) {
+    await p.evaluate(({ paneSel, where }) => {
+      const pane = document.querySelector(paneSel);
+      let el = pane;
+      if (where === 'wrapper') {
+        el = document.createElement('div');
+        el.className = 'test-wrapper';
+        el.append(...pane.childNodes);
+        pane.append(el);
+        pane.style.padding = '0';
+        Object.assign(el.style, { boxSizing: 'border-box', minHeight: '100%', display: 'flow-root' });
+      }
+      Object.assign(el.style, { border: '1px solid #d9d9d9', borderTop: '0', borderRadius: '0 0 8px 8px' });
+    }, { paneSel, where });
+    await tabBtn.click();
+    await p.waitForTimeout(300);
+    const got = await p.evaluate((paneSel) => {
+      const o = document.querySelector('.lcv-overlay').getBoundingClientRect();
+      const t = document.querySelector(paneSel).getBoundingClientRect();
+      return { o: [o.left, o.right, o.bottom], t: [t.left, t.right, t.bottom], r: getComputedStyle(document.querySelector('.lcv-overlay')).borderBottomLeftRadius };
+    }, paneSel);
+    check(
+      `overlay stays inside a border drawn by the ${where}`,
+      got.o[0] === got.t[0] + 1 && got.o[1] === got.t[1] - 1 && got.o[2] === got.t[2] - 1 && got.r === '7px',
+      JSON.stringify(got),
+    );
+    await btnText('Description').click();
+    await p.waitForTimeout(200);
+    await p.evaluate(({ paneSel, where }) => {
+      const pane = document.querySelector(paneSel);
+      if (where === 'wrapper') {
+        const w = pane.querySelector('.test-wrapper');
+        pane.append(...w.childNodes);
+        w.remove();
+        pane.style.padding = '';
+      }
+      Object.assign(pane.style, { border: '', borderTop: '', borderRadius: '' });
+    }, { paneSel, where });
+  }
+
   // Keyboard: the tab can be focused and opened with Enter
   await btnText('Description').click();
   await p.waitForTimeout(300);
