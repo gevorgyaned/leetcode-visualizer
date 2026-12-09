@@ -310,12 +310,23 @@ export function createTab(scan: () => Candidate[]): Tab {
         });
         if (!watched.has(container)) {
           watched.add(container);
-          // A native tab click closes our overlay before React handles it.
+          // Pressing a native tab closes our overlay. flexlayout selects a tab on press and release
+          // without movement; the release lands on a cover it lays over the page while a drag might
+          // start, so no click reaches the tab. Watch the press, and close on a still release. (The
+          // tab we covered is still selected in LeetCode's state, so selecting it changes nothing
+          // we could see.)
           container.addEventListener(
-            'click',
-            (e) => {
+            'mousedown',
+            (ev) => {
+              const e = ev as MouseEvent;
               const target = (e.target as Element).closest('.flexlayout__tab_button');
-              if (target && !target.hasAttribute(TAB_ATTR)) close();
+              if (!overlay || e.button !== 0 || !target || target.hasAttribute(TAB_ATTR)) return;
+              const { clientX: x, clientY: y } = e;
+              const up = (u: MouseEvent) => {
+                document.removeEventListener('mouseup', up, true);
+                if (Math.hypot(u.clientX - x, u.clientY - y) <= 5) close();
+              };
+              document.addEventListener('mouseup', up, true);
             },
             true,
           );

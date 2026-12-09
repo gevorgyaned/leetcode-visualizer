@@ -77,10 +77,20 @@
           b.setAttribute('data-layout-path', '/ts0/tb' + i);
           b.innerHTML = '<div class="flexlayout__tab_button_content"><div id="' + label.toLowerCase() + '_tab">' + icon +
             '<div class="label"><div class="medium">' + label + '</div><div class="normal">' + label + '</div></div></div></div>';
-          b.addEventListener('click', () => {
-            if (i === selected) return; // React: no state change, no re-render
-            selected = i;
-            render();
+          // Like flexlayout: a press lays a cover over the page (a drag might start), and a release
+          // on it without movement selects the tab. No click reaches the tab.
+          b.addEventListener('mousedown', (down) => {
+            const glass = document.createElement('div');
+            glass.className = 'drag-glass';
+            glass.style.cssText = 'position: fixed; inset: 0; z-index: 9999';
+            document.body.append(glass);
+            glass.addEventListener('mouseup', (up) => {
+              glass.remove();
+              if (Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY) > 5) return;
+              if (i === selected) return; // React: no state change, no re-render
+              selected = i;
+              render();
+            });
           });
           c.insertBefore(b, first);
         });

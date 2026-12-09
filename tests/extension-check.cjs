@@ -327,6 +327,26 @@ const near = (a, b) => Math.abs(a - b) <= 2;
   await p.waitForTimeout(300);
   check('Enter on the focused tab opens the visualizer', (await overlay.count()) === 1 && (await selected(tabBtn)));
 
+  // Pressing the tab Visualize covered (still selected in LeetCode's state) goes back to it
+  await btnText('Editorial').click();
+  await p.waitForTimeout(200);
+  await tabBtn.click();
+  await p.waitForTimeout(300);
+  await btnText('Editorial').click();
+  await p.waitForTimeout(300);
+  check('pressing the covered tab closes the visualizer', (await overlay.count()) === 0);
+  check('covered tab is selected again', (await selected(btnText('Editorial'))) && !(await selected(tabBtn)));
+  // Dragging a native tab (press, move, release) is not a selection
+  await tabBtn.click();
+  await p.waitForTimeout(300);
+  const eb = await btnText('Description').boundingBox();
+  await p.mouse.move(eb.x + 10, eb.y + 5);
+  await p.mouse.down();
+  await p.mouse.move(eb.x + 60, eb.y + 40, { steps: 5 });
+  await p.mouse.up();
+  await p.waitForTimeout(300);
+  check('dragging a native tab leaves the visualizer open', (await overlay.count()) === 1);
+
   // Behaves like LeetCode's own tabs: their styles (hover, clipping) apply, nothing of ours on top
   const inline = await tabBtn.evaluate((b) => ({ position: b.style.position, background: b.style.background, shadow: b.style.boxShadow }));
   check('tab has no styles of its own', !inline.position && !inline.background && !inline.shadow, JSON.stringify(inline));
