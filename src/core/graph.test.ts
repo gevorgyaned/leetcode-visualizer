@@ -75,4 +75,23 @@ describe('parseGraph', () => {
   it('rejects malformed edges when edges format is forced', () => {
     expect(() => parseGraph('[[0]]', false, 'edges')).toThrow(ParseError);
   });
+
+  it('detects an adjacency matrix and ignores the diagonal', () => {
+    const g = parseGraph('[[1,1,0],[1,1,0],[0,0,1]]', false);
+    expect(g.format).toBe('matrix');
+    expect(g.nodes).toEqual(['0', '1', '2']);
+    expect(g.edges).toEqual([{ from: '0', to: '1' }]);
+  });
+
+  it('keeps both directions of a matrix when directed', () => {
+    expect(parseGraph('[[0,1],[1,0]]', true, 'matrix').edges).toHaveLength(2);
+  });
+
+  it('rejects a ragged matrix when the format is forced', () => {
+    expect(() => parseGraph('[[0,1],[1]]', false, 'matrix')).toThrow(ParseError);
+  });
+
+  it('still reads non-square 0/1 rows as an edge list', () => {
+    expect(parseGraph('[[0,1],[1,0],[0,1]]', false).format).toBe('edges');
+  });
 });

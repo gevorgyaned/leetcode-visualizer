@@ -141,6 +141,107 @@ const near = (a, b) => Math.abs(a - b) <= 2;
   check('double-click on our tab does not maximize the panel', (await p.locator('.flexlayout__tabset').first().getAttribute('data-maximized')) === null);
   await p.evaluate(() => (document.querySelector('[data-layout-path="/ts0/t0"]').style.display = ''));
 
+  // ---- Drawing canvas: fits the panel, follows resizes, zoom and Fit ----
+  if (!(await overlay.count())) await tabBtn.click();
+  await p.waitForTimeout(300);
+  const box = overlay.locator('textarea');
+  const stage = overlay.locator('.stage');
+  const nodesInside = async () =>
+    overlay.evaluate((host) => {
+      const svg = host.shadowRoot.querySelector('.stage svg').getBoundingClientRect();
+      const nodes = [...host.shadowRoot.querySelectorAll('svg .node circle')].map((c) => c.getBoundingClientRect());
+      const out = nodes.filter((n) => n.left < svg.left - 1 || n.right > svg.right + 1 || n.top < svg.top - 1 || n.bottom > svg.bottom + 1);
+      return { count: nodes.length, outside: out.length };
+    });
+  const typeInput = async (text) => {
+    await box.fill(text);
+    await p.waitForTimeout(700);
+  };
+  await overlay.locator('.kind button[data-kind=tree]').click();
+  // 63 nodes, 6 levels: wider than the panel at full size.
+  await typeInput('[' + Array.from({ length: 63 }, (_, i) => i + 1).join(',') + ']');
+  let inside = await nodesInside();
+  check('big tree fits the panel', inside.count === 63 && inside.outside === 0, JSON.stringify(inside));
+  await p.evaluate(() => (document.querySelector('[data-layout-path="/ts0/t1"]').style.width = '300px'));
+  await p.waitForTimeout(500);
+  inside = await nodesInside();
+  check('tree refits when the panel narrows', inside.outside === 0, JSON.stringify(inside));
+  await p.evaluate(() => (document.querySelector('[data-layout-path="/ts0/t1"]').style.width = '640px'));
+  await p.waitForTimeout(400);
+
+  // Graphs: disconnected parts stay in view after the layout settles
+  await overlay.locator('.kind button[data-kind=graph]').click();
+  await typeInput('[[0,1],[2,3],[4,5],[6,7],[8,9],[10,11],[12,13]]');
+  await p.waitForTimeout(2500);
+  inside = await nodesInside();
+  check('disconnected graph stays in view', inside.count === 14 && inside.outside === 0, JSON.stringify(inside));
+
+  // Editing keeps the nodes where they were
+  const nodePos = () => overlay.evaluate((h) => [...h.shadowRoot.querySelectorAll('svg .node')].map((n) => n.getAttribute('transform')));
+  const before = await nodePos();
+  await typeInput('[[0,1],[2,3],[4,5],[6,7],[8,9],[10,11],[12,13],[0,2]]');
+  const after = await nodePos();
+  const moved = before.filter((t, i) => {
+    const [ax, ay] = t.match(/-?[\d.]+/g).map(Number);
+    const [bx, by] = after[i].match(/-?[\d.]+/g).map(Number);
+    return Math.hypot(ax - bx, ay - by) > 60;
+  }).length;
+  check('adding an edge does not reshuffle the drawing', moved <= 2, `${moved} nodes jumped`);
+
+  // Zoom shows Fit; Fit frames the drawing again
+  const fitBtn = overlay.locator('.fit');
+  check('Fit hidden until the user zooms', !(await fitBtn.isVisible()));
+  const sb = await stage.boundingBox();
+  await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -300);
+  await p.waitForTimeout(300);
+  check('Fit shown after zooming', await fitBtn.isVisible());
+  await fitBtn.click();
+  await p.waitForTimeout(300);
+  inside = await nodesInside();
+  check('Fit frames the drawing again', !(await fitBtn.isVisible()) && inside.outside === 0, JSON.stringify(inside));
+
+  // Adjacency matrix (Number of Provinces)
+  await typeInput('[[1,1,0],[1,1,0],[0,0,1]]');
+  const summaryText = await overlay.locator('.summary').textContent();
+  check('adjacency matrix detected', summaryText === 'Reading this as an adjacency matrix: 3 nodes, 1 edges.', summaryText);
+  check('matrix draws 3 nodes', (await overlay.locator('svg .node').count()) === 3);
+
+  // Overlay corners follow the panel's
+  await p.evaluate(() => (document.querySelector('.flexlayout__tabset').style.borderRadius = '8px'));
+  await btnText('Description').click();
+  await p.waitForTimeout(200);
+  await tabBtn.click();
+  await p.waitForTimeout(300);
+  const radius = await overlay.evaluate((h) => getComputedStyle(h).borderBottomLeftRadius);
+  check('overlay corners match the panel', radius === '8px', radius);
+
+  // Keyboard: the tab can be focused and opened with Enter
+  await btnText('Description').click();
+  await p.waitForTimeout(300);
+  await tabBtn.focus();
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  check('Enter on the focused tab opens the visualizer', (await overlay.count()) === 1 && (await selected(tabBtn)));
+
+  // Narrow panel: the tab bar overflows, the Visualize tab stays reachable at its right edge
+  await p.evaluate(() => {
+    const ts = document.querySelector('.flexlayout__tabset');
+    ts.dataset.oldWidth = ts.style.width;
+    ts.style.width = '150px';
+  });
+  await p.waitForTimeout(400);
+  const tb = await tabBtn.boundingBox();
+  const bar = await p.locator('.flexlayout__tabset_tabbar_inner').first().boundingBox();
+  check('tab pinned inside a narrow tab bar', tb.x >= bar.x && tb.x + tb.width <= bar.x + bar.width + 1, JSON.stringify({ tb, bar }));
+  const bg = await tabBtn.evaluate((b) => getComputedStyle(b).backgroundColor);
+  check('pinned tab is opaque', /^rgb\(/.test(bg), bg);
+  await p.evaluate(() => {
+    const ts = document.querySelector('.flexlayout__tabset');
+    ts.style.width = ts.dataset.oldWidth;
+  });
+  await p.waitForTimeout(300);
+
   // Dark theme
   await p.evaluate(() => document.documentElement.classList.replace('light', 'dark'));
   await p.waitForTimeout(300);

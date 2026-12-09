@@ -1,25 +1,26 @@
 :host {
   all: initial;
-  --paper: #eef1f4;
+  /* Neutral colours and the system font, like LeetCode's own panels. */
+  --paper: #f7f8fa;
   --panel: #ffffff;
-  --ink: #1b2a4a;
-  --ink-soft: #5a6880;
-  --rule: #d5dbe3;
-  --grid: #c9d1dc;
-  --highlight: #f2d338;
-  --error: #b3261e;
-  --sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --ink: #262626;
+  --ink-soft: #737373;
+  --rule: #e6e6e6;
+  --grid: #d9dbe0;
+  --highlight: #ffc01e;
+  --error: #d32f2f;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --mono: Menlo, ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
 
 :host([data-theme='dark']) {
-  --paper: #1f2430;
-  --panel: #282e3b;
-  --ink: #e3e8f1;
-  --ink-soft: #a3adbf;
-  --rule: #3d4557;
-  --grid: #3a4254;
-  --error: #ff8a80;
+  --paper: #1a1a1a;
+  --panel: #262626;
+  --ink: #eff1f6;
+  --ink-soft: #9e9e9e;
+  --rule: #3d3d3d;
+  --grid: #333333;
+  --error: #f8615c;
 }
 
 /* `all: initial` above would otherwise override the browser's [hidden] rule for the host. */
@@ -234,8 +235,11 @@ input[type='checkbox'] {
 }
 
 .stage {
+  position: relative;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+  cursor: grab;
   background-color: var(--paper);
   background-image: radial-gradient(circle, var(--grid) 1px, transparent 1.2px);
   background-size: 24px 24px;
@@ -245,6 +249,25 @@ input[type='checkbox'] {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+.fit {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  font: 600 13px/1 var(--sans);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1.5px solid var(--rule);
+  border-radius: 6px;
+  padding: 7px 12px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
 }
 
 button:focus-visible,

@@ -1,7 +1,7 @@
 import { parseValueArray } from './lexer';
 import { ParseError, type Value } from './types';
 
-export type GraphFormat = 'edges' | 'adjacency';
+export type GraphFormat = 'edges' | 'adjacency' | 'matrix';
 
 export interface GraphEdge {
   from: string;
@@ -18,8 +18,10 @@ export interface Graph {
 const isScalar = (v: Value): v is string => v !== null && !Array.isArray(v);
 
 /**
- * Parses an edge list `[[u,v],...]` / `[[u,v,w],...]` or an adjacency list `[[nbrs of 0],...]`.
- * Without `format`, input where every inner array has 2 or 3 entries is read as an edge list.
+ * Parses an edge list `[[u,v],...]` / `[[u,v,w],...]`, an adjacency list `[[nbrs of 0],...]`
+ * or an adjacency matrix `[[1,1,0],[1,1,0],[0,0,1]]`.
+ * Without `format`, a square 0/1 matrix is read as a matrix; otherwise input where every inner array
+ * has 2 or 3 entries is read as an edge list, unless it is a consistent adjacency list.
  */
 export function parseGraph(input: string, directed: boolean, format?: GraphFormat): Graph {
   if (input.trim() === '') return { nodes: [], edges: [], format: format ?? 'edges' };
@@ -33,14 +35,30 @@ export function parseGraph(input: string, directed: boolean, format?: GraphForma
   const base0 = isSymmetricAdjacency(lists, 0);
   const base1 = !base0 && isSymmetricAdjacency(lists, 1);
   const allPairs = lists.length > 0 && lists.every((r) => r.length === 2 || r.length === 3);
-  const detected: GraphFormat = format ?? (allPairs && !base0 && !base1 ? 'edges' : 'adjacency');
+  const detected: GraphFormat =
+    format ?? (isMatrix(lists) ? 'matrix' : allPairs && !base0 && !base1 ? 'edges' : 'adjacency');
   // Clone Graph style inputs number nodes from 1.
   const indexBase = base1 ? 1 : 0;
 
   const raw: GraphEdge[] = [];
   const seenNodes = new Set<string>();
 
-  if (detected === 'edges') {
+  if (detected === 'matrix') {
+    const n = lists.length;
+    lists.forEach((r, i) => {
+      if (r.length !== n || !r.every(isScalar)) {
+        throw new ParseError(`Row ${i + 1} of the matrix must have ${n} plain values`, 0);
+      }
+      seenNodes.add(String(i));
+      r.forEach((v, j) => {
+        // The diagonal (a node connected to itself) is how LeetCode writes "every city is its own
+        // province"; it is not an edge.
+        if (i !== j && v !== '0' && v !== 'false') {
+          raw.push(v === '1' || v === 'true' ? { from: String(i), to: String(j) } : { from: String(i), to: String(j), weight: v });
+        }
+      });
+    });
+  } else if (detected === 'edges') {
     lists.forEach((r, i) => {
       if ((r.length !== 2 && r.length !== 3) || !r.every(isScalar)) {
         throw new ParseError(`Edge ${i + 1} must look like [from, to] or [from, to, weight]`, 0);
@@ -75,6 +93,12 @@ export function parseGraph(input: string, directed: boolean, format?: GraphForma
   if (nodes.every((n) => /^-?\d+$/.test(n))) nodes.sort((a, b) => Number(a) - Number(b));
 
   return { nodes, edges, format: detected };
+}
+
+/** True when `lists` is a square matrix (at least 2×2) of 0s and 1s. */
+function isMatrix(lists: Value[][]): boolean {
+  const n = lists.length;
+  return n >= 2 && lists.every((r) => r.length === n && r.every((v) => v === '0' || v === '1'));
 }
 
 /**
