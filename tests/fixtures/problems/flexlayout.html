@@ -14,6 +14,7 @@
       .flexlayout__tabset_tabbar_inner_tab_container { display: flex; gap: 4px; }
       .flexlayout__tab_button { padding: 6px 10px; cursor: pointer; display: flex; align-items: center; }
       .flexlayout__tab_button--selected { font-weight: bold; border-bottom: 2px solid #333; }
+      .flexlayout__tab_button:hover { background: rgba(0, 0, 0, 0.04); border-radius: 5px; }
       .flexlayout__tab_button svg { width: 14px; height: 14px; margin-right: 4px; }
       .flexlayout__tab { position: absolute; overflow: auto; padding: 8px; box-sizing: border-box; }
       /* Like LeetCode: each label is written twice. The bold copy reserves the width and only shows
@@ -94,6 +95,16 @@
       document.querySelector('.flexlayout__tabset').addEventListener('dblclick', (e) => {
         e.currentTarget.dataset.maximized = 'true';
       });
+      // Like flexlayout, a mousedown on a pane makes its tabset the active one.
+      document.querySelectorAll('.flexlayout__tab').forEach((pane) =>
+        pane.addEventListener('mousedown', () => {
+          const prefix = pane.getAttribute('data-layout-path').replace(/\/t\d+$/, '');
+          document.querySelectorAll('.flexlayout__tabset').forEach((ts) => {
+            const own = ts.querySelector('[data-layout-path^="' + prefix + '/tb"]');
+            ts.classList.toggle('flexlayout__tabset-active', !!own);
+          });
+        }),
+      );
       // Test hook: a full re-render that wipes the container, like a layout reset.
       window.resetLayout = () => { document.getElementById('left-tabs').replaceChildren(); render(); };
     </script>

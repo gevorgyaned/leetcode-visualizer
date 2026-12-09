@@ -244,6 +244,39 @@ const near = (a, b) => Math.abs(a - b) <= 2;
     document.querySelector('.flexlayout__tabset').style.cssText = 'left: 0; top: 0; width: 640px; border-radius: 8px';
   });
 
+  // On LeetCode the outline is the tabset's ::after, laid over the whole panel.
+  await p.evaluate(() => {
+    const style = document.createElement('style');
+    style.id = 'test-after';
+    style.textContent =
+      '.flexlayout__tabset.test-after::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border: 1px solid #d9d9d9; border-radius: 8px; }';
+    document.head.append(style);
+    // Like LeetCode, the tabset spans the whole panel, pane included.
+    const ts = document.querySelector('.flexlayout__tabset');
+    ts.classList.add('test-after');
+    Object.assign(ts.style, { height: '596px', alignItems: 'flex-start' });
+  });
+  await tabBtn.click();
+  await p.waitForTimeout(300);
+  const outline = await p.evaluate(() => {
+    const o = document.querySelector('.lcv-overlay').getBoundingClientRect();
+    const t = document.querySelector('.flexlayout__tabset').getBoundingClientRect();
+    return { o: [o.left, o.right, o.bottom], t: [t.left, t.right, t.bottom], r: getComputedStyle(document.querySelector('.lcv-overlay')).borderBottomLeftRadius };
+  });
+  check(
+    'overlay stays inside an outline drawn by ::after',
+    outline.o[0] === outline.t[0] + 1 && outline.o[1] === outline.t[1] - 1 && outline.o[2] === outline.t[2] - 1 && outline.r === '7px',
+    JSON.stringify(outline),
+  );
+  await btnText('Description').click();
+  await p.waitForTimeout(200);
+  await p.evaluate(() => {
+    document.getElementById('test-after').remove();
+    const ts = document.querySelector('.flexlayout__tabset');
+    ts.classList.remove('test-after');
+    ts.style.cssText = 'left: 0; top: 0; width: 640px; border-radius: 8px';
+  });
+
   // The outline can also be drawn by the pane itself, or by a wrapper inside it.
   const paneSel = '[data-layout-path="/ts0/t0"]';
   for (const where of ['pane', 'wrapper']) {
@@ -294,23 +327,35 @@ const near = (a, b) => Math.abs(a - b) <= 2;
   await p.waitForTimeout(300);
   check('Enter on the focused tab opens the visualizer', (await overlay.count()) === 1 && (await selected(tabBtn)));
 
-  // Narrow panel: the tab bar overflows, the Visualize tab stays reachable at its right edge
-  await p.evaluate(() => {
-    const ts = document.querySelector('.flexlayout__tabset');
-    ts.dataset.oldWidth = ts.style.width;
-    ts.style.width = '150px';
-  });
-  await p.waitForTimeout(400);
-  const tb = await tabBtn.boundingBox();
-  const bar = await p.locator('.flexlayout__tabset_tabbar_inner').first().boundingBox();
-  check('tab pinned inside a narrow tab bar', tb.x >= bar.x && tb.x + tb.width <= bar.x + bar.width + 1, JSON.stringify({ tb, bar }));
-  const bg = await tabBtn.evaluate((b) => getComputedStyle(b).backgroundColor);
-  check('pinned tab is opaque', /^rgb\(/.test(bg), bg);
-  await p.evaluate(() => {
-    const ts = document.querySelector('.flexlayout__tabset');
-    ts.style.width = ts.dataset.oldWidth;
-  });
-  await p.waitForTimeout(300);
+  // Behaves like LeetCode's own tabs: their styles (hover, clipping) apply, nothing of ours on top
+  const inline = await tabBtn.evaluate((b) => ({ position: b.style.position, background: b.style.background, shadow: b.style.boxShadow }));
+  check('tab has no styles of its own', !inline.position && !inline.background && !inline.shadow, JSON.stringify(inline));
+  await tabBtn.hover();
+  const hoverBg = await tabBtn.evaluate((b) => getComputedStyle(b).backgroundColor);
+  await btnText('Editorial').hover();
+  const nativeHoverBg = await btnText('Editorial').evaluate((b) => getComputedStyle(b.closest('.flexlayout__tab_button')).backgroundColor);
+  check('tab hover looks like a native tab hover', hoverBg === nativeHoverBg && hoverBg !== 'rgba(0, 0, 0, 0)', `${hoverBg} vs ${nativeHoverBg}`);
+  await p.mouse.move(5, 600);
+
+  // Pressing the tab, or inside the visualizer, makes the panel LeetCode's active one, as a press
+  // on a native tab or panel does (the fixture's pane mimics LeetCode's mousedown handler).
+  const leftActive = () => p.evaluate(() => document.querySelector('.flexlayout__tabset').classList.contains('flexlayout__tabset-active'));
+  const activateRight = () =>
+    p.evaluate(() => {
+      document.querySelectorAll('.flexlayout__tabset').forEach((t) => t.classList.remove('flexlayout__tabset-active'));
+      document.querySelectorAll('.flexlayout__tabset')[1].classList.add('flexlayout__tabset-active');
+    });
+  await btnText('Description').click();
+  await p.waitForTimeout(200);
+  await activateRight();
+  await tabBtn.click();
+  await p.waitForTimeout(200);
+  check('pressing the tab activates its panel', await leftActive());
+  await activateRight();
+  await overlay.locator('.stage').click({ position: { x: 20, y: 20 } });
+  await p.waitForTimeout(200);
+  check('pressing inside the visualizer activates its panel', await leftActive());
+  check('visualizer stays open after activating', (await overlay.count()) === 1);
 
   // Dark theme
   await p.evaluate(() => document.documentElement.classList.replace('light', 'dark'));

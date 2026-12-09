@@ -54,6 +54,35 @@ const frameCandidates = (pane: Element, tabset: Element, layout: Element): Eleme
 };
 
 /**
+ * The boxes an element can draw a border on: its own, and its ::before / ::after when they are
+ * positioned boxes. LeetCode draws each panel's outline on the tabset's ::after, laid over it.
+ */
+type Box = { left: number; top: number; right: number; bottom: number };
+const frames = (el: Element): { r: Box; cs: CSSStyleDeclaration }[] => {
+  const own = getComputedStyle(el);
+  const r = el.getBoundingClientRect();
+  const out: { r: Box; cs: CSSStyleDeclaration }[] = [{ r, cs: own }];
+  for (const which of ['::before', '::after']) {
+    const cs = getComputedStyle(el, which);
+    if (cs.content === 'none' || (cs.position !== 'absolute' && cs.position !== 'fixed')) continue;
+    const insets = [cs.left, cs.top, cs.right, cs.bottom];
+    if (!insets.every((v) => /^-?[\d.]+px$/.test(v))) continue;
+    const [l, t, rr, b] = insets.map(px);
+    // Absolutely positioned against the element's padding box.
+    out.push({
+      r: {
+        left: r.left + px(own.borderLeftWidth) + l,
+        top: r.top + px(own.borderTopWidth) + t,
+        right: r.right - px(own.borderRightWidth) - rr,
+        bottom: r.bottom - px(own.borderBottomWidth) - b,
+      },
+      cs,
+    });
+  }
+  return out;
+};
+
+/**
  * The pane's box with its edges moved in from under any border drawn round the panel, and bottom
  * corners that follow that border's inside curve. LeetCode draws the panel's outline on an element
  * the pane runs under (or on the pane itself); an edge only moves when it reaches that border.
@@ -62,20 +91,18 @@ const insideFrame = (pane: Element, tabset: Element, layout: Element) => {
   const p = pane.getBoundingClientRect();
   const box = { left: p.left, top: p.top, right: p.right, bottom: p.bottom };
   const near = (a: number, b: number, width: number) => width > 0 && Math.abs(a - b) <= width + 1;
-  let radiusFrom: Element = tabset;
-  for (const el of frameCandidates(pane, tabset, layout)) {
-    const r = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
+  let radiusFrom: CSSStyleDeclaration = getComputedStyle(tabset);
+  for (const { r, cs } of frameCandidates(pane, tabset, layout).flatMap(frames)) {
     const [bl, bt, br, bb] = [cs.borderLeftWidth, cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth].map(px);
     if (near(p.left, r.left, bl)) box.left = Math.max(box.left, r.left + bl);
     if (near(p.top, r.top, bt)) box.top = Math.max(box.top, r.top + bt);
     if (near(p.right, r.right, br)) box.right = Math.min(box.right, r.right - br);
     if (near(p.bottom, r.bottom, bb)) {
       box.bottom = Math.min(box.bottom, r.bottom - bb);
-      radiusFrom = el;
+      radiusFrom = cs;
     }
   }
-  const cs = getComputedStyle(radiusFrom);
+  const cs = radiusFrom;
   const inset = (radius: string, side: string) => `${Math.max(0, px(radius) - px(side))}px`;
   return {
     box,
@@ -85,37 +112,6 @@ const insideFrame = (pane: Element, tabset: Element, layout: Element) => {
     },
   };
 };
-
-/** Parses `rgb()` / `rgba()` from getComputedStyle; null for anything else. */
-function parseColor(c: string): [number, number, number, number] | null {
-  const m = /rgba?\(([^)]+)\)/.exec(c);
-  if (!m) return null;
-  const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-  return [r, g, b, a];
-}
-
-/**
- * The opaque colour `el` appears to have: its own and its ancestors' backgrounds blended together.
- * LeetCode's tab bar is a 2% grey wash over the panel, so copying its own colour would let the
- * tabs behind our pinned tab show through.
- */
-function apparentBackground(el: Element): string {
-  const layers: [number, number, number, number][] = [];
-  for (let e: Element | null = el; e; e = e.parentElement) {
-    const c = parseColor(getComputedStyle(e).backgroundColor);
-    if (!c || c[3] === 0) continue;
-    layers.push(c);
-    if (c[3] >= 1) break;
-  }
-  const dark = document.documentElement.classList.contains('dark');
-  let [r, g, b] = dark ? [26, 26, 26] : [255, 255, 255];
-  for (const [lr, lg, lb, la] of layers.reverse()) {
-    r = lr * la + r * (1 - la);
-    g = lg * la + g * (1 - la);
-    b = lb * la + b * (1 - la);
-  }
-  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-}
 
 const isVisible = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
 
@@ -133,9 +129,6 @@ function makeButton(template: Element): HTMLElement {
   // LeetCode's own tabs aren't focusable; ours is, so the visualizer can be opened from the keyboard.
   button.tabIndex = 0;
   button.setAttribute('role', 'button');
-  // Stays in view at the right edge when the panel is too narrow for every tab: LeetCode's
-  // "hidden tabs" menu only knows its own tabs, so a clipped Visualize tab would be unreachable.
-  Object.assign(button.style, { position: 'sticky', right: '0', zIndex: '1' });
 
   const oldIcon = button.querySelector('svg');
   if (oldIcon) {
@@ -212,17 +205,21 @@ export function createTab(scan: () => Candidate[]): Tab {
     );
   };
 
-  /** Gives our tab an opaque background, and a shadow while it is pinned over clipped tabs. */
-  const pin = () => {
-    if (!button?.isConnected) return;
-    button.style.background = apparentBackground(button.parentElement!);
-    const prev = button.previousElementSibling;
-    const pinned = prev !== null && prev.getBoundingClientRect().right > button.getBoundingClientRect().left + 1;
-    button.style.boxShadow = pinned ? '-8px 0 8px -6px rgb(0 0 0 / 0.25)' : '';
+  /**
+   * Makes our panel LeetCode's active one, as a click on one of its own tabs or panels does (that
+   * moves the darker outline). Our tab and overlay have no React handlers, so pass a press on to
+   * the native pane underneath, whose mousedown handler does it.
+   */
+  const activate = () => {
+    const tabset = findTabset();
+    const layout = tabset?.closest('.flexlayout__layout');
+    const pane = overlay?.pane ?? (tabset && layout ? findPane(tabset, layout) : null);
+    if (!pane || tabset?.classList.contains('flexlayout__tabset-active')) return;
+    pane.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1 }));
+    pane.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
   };
 
   const position = () => {
-    pin();
     if (!overlay) return;
     const pane = overlay.pane;
     if (!pane.isConnected || !isVisible(pane)) {
@@ -266,6 +263,9 @@ export function createTab(scan: () => Candidate[]): Tab {
     root.append(container);
     layout.append(host);
     const view = createView(container, scan);
+    // A press inside the visualizer activates the panel, as a press inside a native panel does.
+    // Capture phase: the drawing's zoom and drag handlers stop mousedown from bubbling.
+    host.addEventListener('mousedown', activate, true);
     const ro = new ResizeObserver(position);
     ro.observe(pane);
     ro.observe(layout);
@@ -301,12 +301,15 @@ export function createTab(scan: () => Candidate[]): Tab {
           e.stopPropagation();
           open();
         });
-        // Keep presses on our tab away from the tabset's own handlers (drag, double-click to maximize).
-        for (const type of ['pointerdown', 'mousedown', 'dblclick']) button.addEventListener(type, (e) => e.stopPropagation());
+        // Keep presses on our tab away from the tab bar's own handlers (they would start dragging the
+        // whole panel), but activate the panel like a native tab press does.
+        for (const type of ['pointerdown', 'dblclick']) button.addEventListener(type, (e) => e.stopPropagation());
+        button.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          if (e.button === 0) activate();
+        });
         if (!watched.has(container)) {
           watched.add(container);
-          // Dragging the splitter resizes the tab bar without any DOM change: re-check the pin.
-          new ResizeObserver(() => position()).observe(container.parentElement ?? container);
           // A native tab click closes our overlay before React handles it.
           container.addEventListener(
             'click',
@@ -326,9 +329,6 @@ export function createTab(scan: () => Candidate[]): Tab {
       return true;
     },
     view: () => overlay?.view ?? null,
-    syncTheme: () => {
-      if (overlay) syncTheme(overlay.host);
-      pin();
-    },
+    syncTheme: () => overlay && syncTheme(overlay.host),
   };
 }
