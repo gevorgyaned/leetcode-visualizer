@@ -8,13 +8,18 @@ describe('parseParams', () => {
     const p = parseParams(
       meta([
         { name: 'root', type: 'TreeNode' },
-        { name: 'node', type: 'Node' },
         { name: 'targetSum', type: 'integer' },
         { name: 'nums', type: 'integer[]' },
       ]),
       [],
     );
-    expect(p.map((x) => x.kind)).toEqual(['tree', 'graph', null, null]);
+    expect(p.map((x) => x.kind)).toEqual(['tree', null, null]);
+  });
+
+  it('treats Node as a graph only on graph problems (it is also used for N-ary trees and lists)', () => {
+    expect(parseParams(meta([{ name: 'node', type: 'Node' }]), ['graph', 'depth-first-search'])[0].kind).toBe('graph');
+    expect(parseParams(meta([{ name: 'root', type: 'Node' }]), ['tree', 'binary-tree'])[0].kind).toBeNull();
+    expect(parseParams(meta([{ name: 'head', type: 'Node' }]), ['linked-list'])[0].kind).toBeNull();
   });
 
   it('treats integer[][] as a graph only with a graph tag or a graph-like name', () => {
@@ -39,7 +44,7 @@ describe('candidatesFromValues', () => {
   });
 
   it('uses the parameter kind over the shape', () => {
-    const g = parseParams(meta([{ name: 'adjList', type: 'Node' }]), []);
+    const g = parseParams(meta([{ name: 'adjList', type: 'Node' }]), ['graph']);
     expect(candidatesFromValues(['[[2,4],[1,3],[2,4],[1,3]]'], g, 'example')[0].kind).toBe('graph');
   });
 

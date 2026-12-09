@@ -67,13 +67,15 @@ export function createTab(scan: () => Candidate[]): Tab {
   let flipped: Element | null = null;
   const watched = new WeakSet<Element>();
 
-  const close = () => {
+  /** Removes the overlay. `restore` puts back the selection we took over, unless LeetCode already moved it. */
+  const close = (restore = true) => {
     if (!overlay) return;
     overlay.ro.disconnect();
     overlay.view.destroy();
     overlay.host.remove();
     overlay = null;
-    if (flipped) {
+    if (!restore) flipped = null;
+    if (flipped && restore) {
       flipped.classList.remove(UNSELECTED);
       flipped.classList.add(SELECTED);
       flipped = null;
@@ -169,6 +171,8 @@ export function createTab(scan: () => Candidate[]): Tab {
           e.stopPropagation();
           open();
         });
+        // Keep presses on our tab away from the tabset's own handlers (drag, double-click to maximize).
+        for (const type of ['pointerdown', 'mousedown', 'dblclick']) button.addEventListener(type, (e) => e.stopPropagation());
         if (!watched.has(container)) {
           watched.add(container);
           // A native tab click closes our overlay before React handles it.
@@ -183,6 +187,9 @@ export function createTab(scan: () => Candidate[]): Tab {
         }
         container.append(button);
       }
+      // LeetCode selected a tab itself (e.g. the submission result): get out of its way.
+      const other = [...container.querySelectorAll(`.${SELECTED}`)].some((b) => b !== button && b !== flipped);
+      if (overlay && other) close(false);
       position();
       return true;
     },

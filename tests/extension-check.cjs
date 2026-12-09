@@ -23,12 +23,14 @@ const QUESTIONS = {
   },
 };
 
+const graphqlSlugs = [];
 const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/graphql') {
     let body = '';
     req.on('data', (c) => (body += c));
     req.on('end', () => {
       const slug = JSON.parse(body).variables?.titleSlug;
+      graphqlSlugs.push(slug);
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify({ data: { question: QUESTIONS[slug] ?? null } }));
     });
@@ -114,6 +116,18 @@ const near = (a, b) => Math.abs(a - b) <= 2;
   await p.waitForTimeout(400);
   check('overlay follows pane resize', near((await overlay.boundingBox()).width, 420), String((await overlay.boundingBox()).width));
 
+  // LeetCode selecting a tab itself (e.g. after Submit) must not stay hidden under the overlay
+  await p.evaluate(() => window.selectTab(0));
+  await p.waitForTimeout(300);
+  check('overlay closes when LeetCode selects a tab itself', !(await overlay.count()));
+  check('only that tab is selected', (await selected(btnText('Description'))) && !(await selected(btnText('Editorial'))) && !(await selected(tabBtn)));
+
+  // Double-clicking our tab must not reach the tabset's own handlers (maximize)
+  await tabBtn.dblclick();
+  await p.waitForTimeout(300);
+  check('double-click on our tab does not maximize the panel', (await p.locator('.flexlayout__tabset').first().getAttribute('data-maximized')) === null);
+  await p.evaluate(() => (document.querySelector('[data-layout-path="/ts0/t0"]').style.display = ''));
+
   // Dark theme
   await p.evaluate(() => document.documentElement.classList.replace('light', 'dark'));
   await p.waitForTimeout(300);
@@ -129,6 +143,12 @@ const near = (a, b) => Math.abs(a - b) <= 2;
     await p.waitForTimeout(300);
     return (await tabBtn.count()) === 1 && (await p.locator('[data-lcv=floating]').count()) === 1;
   })());
+
+  // SPA navigation to another problem: one tab, metadata for the new slug
+  await p.evaluate(() => window.navigateTo('other-problem'));
+  await p.waitForTimeout(600);
+  check('one tab after SPA navigation', (await tabBtn.count()) === 1);
+  check('metadata fetched for the new problem', graphqlSlugs.includes('other-problem'), JSON.stringify(graphqlSlugs));
 
   // ---- Floating fallback on pages without the layout ----
   const f = await open('/problems/leetcode-like/');
@@ -150,6 +170,17 @@ const near = (a, b) => Math.abs(a - b) <= 2;
   await f.mouse.up();
   const fb = await f.locator('[data-lcv=floating] >> .panel').boundingBox();
   check('fallback panel clamped in viewport', fb.x >= 0 && fb.y >= 0);
+
+  // The layout showing up later takes over from the floating button
+  await f.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', `<div class="flexlayout__layout" style="position:relative;height:300px">
+      <div class="flexlayout__tabset"><div class="flexlayout__tabset_tabbar_inner_tab_container">
+        <div class="flexlayout__tab_button flexlayout__tab_button--selected" data-layout-path="/ts0/tb0">Description</div>
+      </div></div>
+      <div class="flexlayout__tab" data-layout-path="/ts0/t0" style="height:260px">Description pane</div></div>`);
+  });
+  await f.waitForTimeout(600);
+  check('tab takes over when the layout appears later', (await f.locator('[data-lcv-tab]').count()) === 1 && !(await launch.isVisible()));
 
   const e = await open('/problems/empty/');
   await e.locator('[data-lcv=floating] >> .launch').click({ timeout: 7000 });

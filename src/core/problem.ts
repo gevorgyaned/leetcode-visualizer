@@ -20,7 +20,8 @@ const GRAPH_NAME = /edge|graph|adj|prereq|connection|road|flight|times/i;
 
 function kindOf(name: string, type: string, graphProblem: boolean): Param['kind'] {
   if (type === 'TreeNode') return 'tree';
-  if (type === 'Node') return 'graph';
+  // `Node` is Clone Graph's type, but also N-ary trees' and Copy List with Random Pointer's.
+  if (type === 'Node') return graphProblem ? 'graph' : null;
   if (type === 'integer[][]' && (graphProblem || GRAPH_NAME.test(name))) return 'graph';
   return null;
 }

@@ -77,6 +77,14 @@
         document.querySelectorAll('.flexlayout__tab[data-layout-path^="/ts0/"]').forEach((p, i) => (p.style.display = i === selected ? '' : 'none'));
       }
       render();
+      // Test hook: LeetCode selecting a tab itself (e.g. the submission result after Submit).
+      window.selectTab = (i) => { selected = i; render(); };
+      // Test hook: SPA navigation to another problem, re-rendering the tab bar.
+      window.navigateTo = (slug) => { history.pushState(null, '', '/problems/' + slug + '/'); window.resetLayout(); };
+      // Like flexlayout, a double-click anywhere in the tab bar maximizes the tabset.
+      document.querySelector('.flexlayout__tabset').addEventListener('dblclick', (e) => {
+        e.currentTarget.dataset.maximized = 'true';
+      });
       // Test hook: a full re-render that wipes the container, like a layout reset.
       window.resetLayout = () => { document.getElementById('left-tabs').replaceChildren(); render(); };
     </script>
