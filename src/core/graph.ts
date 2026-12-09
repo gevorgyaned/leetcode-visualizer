@@ -95,10 +95,13 @@ export function parseGraph(input: string, directed: boolean, format?: GraphForma
   return { nodes, edges, format: detected };
 }
 
-/** True when `lists` is a square matrix (at least 2×2) of 0s and 1s. */
+/**
+ * True when `lists` is a square matrix (at least 3×3) of 0s and 1s. A 2×2 one is also a valid edge
+ * list over nodes 0 and 1 (Course Schedule's `[[1,0],[0,1]]`), so it is left to the edge-list reading.
+ */
 function isMatrix(lists: Value[][]): boolean {
   const n = lists.length;
-  return n >= 2 && lists.every((r) => r.length === n && r.every((v) => v === '0' || v === '1'));
+  return n >= 3 && lists.every((r) => r.length === n && r.every((v) => v === '0' || v === '1'));
 }
 
 /**

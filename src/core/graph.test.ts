@@ -83,6 +83,12 @@ describe('parseGraph', () => {
     expect(g.edges).toEqual([{ from: '0', to: '1' }]);
   });
 
+  it('reads a 2x2 list of 0s and 1s as edges (Course Schedule: [[1,0],[0,1]] is a cycle)', () => {
+    const g = parseGraph('[[1,0],[0,1]]', true);
+    expect(g.format).toBe('edges');
+    expect(g.edges).toHaveLength(2);
+  });
+
   it('keeps both directions of a matrix when directed', () => {
     expect(parseGraph('[[0,1],[1,0]]', true, 'matrix').edges).toHaveLength(2);
   });
