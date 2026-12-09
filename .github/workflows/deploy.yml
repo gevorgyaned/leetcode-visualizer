@@ -29,8 +29,12 @@ jobs:
       - run: npm run build:extension
       - uses: actions/upload-artifact@v4
         with:
-          name: leetcode-visualizer-extension
-          path: dist-extension
+          name: leetcode-visualizer-chrome
+          path: dist-extension/chrome
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leetcode-visualizer-firefox
+          path: dist-extension/firefox
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

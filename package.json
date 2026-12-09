@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "build:extension": "tsc --noEmit && vite build --config vite.extension.config.ts"
+    "build:extension": "tsc --noEmit && npm run build:chrome && npm run build:firefox",
+    "build:chrome": "vite build -c vite.extension.config.ts --mode chrome",
+    "build:firefox": "vite build -c vite.extension.config.ts --mode firefox"
   },
   "devDependencies": {
     "@types/d3-drag": "^3.0.7",

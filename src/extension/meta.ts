@@ -12,6 +12,15 @@ const QUERY = `query lcvQuestion($titleSlug: String!) {
 
 const cache = new Map<string, Promise<Problem | null>>();
 
+/**
+ * `fetch` as the page itself would make it. In Firefox, a content script's own `fetch` doesn't
+ * carry the page's origin and cookies; `content.fetch` does. Chrome's content scripts already do.
+ */
+function pageFetch(url: string, init: RequestInit): Promise<Response> {
+  const content = (globalThis as { content?: { fetch?: typeof fetch } }).content;
+  return content?.fetch ? content.fetch(url, init) : fetch(url, init);
+}
+
 export function slugFromPath(path: string): string | null {
   return /\/problems\/([^/]+)/.exec(path)?.[1] ?? null;
 }
@@ -24,7 +33,7 @@ function csrfToken(): string {
 export function fetchProblem(slug: string): Promise<Problem | null> {
   let p = cache.get(slug);
   if (!p) {
-    p = fetch('/graphql', {
+    p = pageFetch(new URL('/graphql', location.origin).href, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', 'x-csrftoken': csrfToken() },

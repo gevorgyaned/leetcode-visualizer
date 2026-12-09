@@ -7,7 +7,7 @@ Paste a LeetCode test case, see the data structure.
 
 The input is stored in the URL, so you can share a link to a specific test case.
 
-## Chrome extension
+## Browser extension (Chrome and Firefox)
 
 The extension adds a **Visualize** tab next to Description, Editorial and Solutions on LeetCode
 problem pages. It draws the tree or graph parameters of your current test case, and redraws as you
@@ -17,17 +17,35 @@ draw, and lists the examples too. Select text on the page and press Refresh to d
 If LeetCode's panel layout isn't found, a floating **Visualize** button appears in the bottom-right
 corner instead, opening the same view in a panel you can drag and resize.
 
-### Install (developer mode)
+### Build
 
-1. Get the extension folder, either:
-   - download the `leetcode-visualizer-extension` artifact from the latest
-     [Actions run](../../actions) and unzip it, or
-   - build it yourself: `npm install && npm run build:extension` (output in `dist-extension/`).
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the folder.
-4. Open any LeetCode problem and click the **Visualize** tab.
+```bash
+npm install
+npm run build:extension   # both browsers: dist-extension/chrome/ and dist-extension/firefox/
+npm run build:chrome      # or just one
+npm run build:firefox
+```
 
-After pulling new changes, rebuild and press the reload icon on the extension's card.
+Each push to `main` also builds both: download `leetcode-visualizer-chrome` or
+`leetcode-visualizer-firefox` from the latest [Actions run](../../actions) and unzip it.
+
+### Install in Chrome (developer mode)
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and pick `dist-extension/chrome`.
+3. Open any LeetCode problem and click the **Visualize** tab.
+
+After rebuilding, press the reload icon on the extension's card.
+
+### Install in Firefox (temporary add-on)
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and pick `dist-extension/firefox/manifest.json`.
+3. Open any LeetCode problem and click the **Visualize** tab. If nothing appears, open
+   `about:addons` → LeetCode Visualizer → **Permissions** and allow access to leetcode.com.
+
+Firefox removes temporary add-ons when it restarts. To keep it installed, the add-on has to be
+signed by Mozilla (an unlisted upload to addons.mozilla.org is enough). Firefox 128 or newer is required.
 
 ## Development
 
@@ -36,7 +54,7 @@ npm install
 npm run dev     # local dev server
 npm test        # unit tests
 npm run build   # production build into dist/
-npm run build:extension        # extension into dist-extension/
+npm run build:extension        # extension for Chrome and Firefox into dist-extension/
 node tests/extension-check.cjs # browser check for the extension (needs Playwright)
 ```
 
@@ -47,4 +65,4 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 - `src/core/` — DOM-free parsers and layout (reusable for a future browser extension)
 - `src/ui/` — SVG rendering, input panel, URL state
 - `src/extension/` — content script: the Visualize tab, the floating fallback, page scanning, problem metadata
-- `extension/` — manifest and icons copied into the extension build
+- `extension/` — the extension manifest (per-browser additions are in `vite.extension.config.ts`) and icons

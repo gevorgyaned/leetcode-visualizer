@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.url === '/content.js') {
     res.setHeader('content-type', 'text/javascript');
-    return res.end(fs.readFileSync(path.join(repo, 'dist-extension/content.js')));
+    return res.end(fs.readFileSync(path.join(repo, 'dist-extension/chrome/content.js')));
   }
   const file = PAGES[req.url];
   if (!file) return res.writeHead(404).end();
