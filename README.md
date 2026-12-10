@@ -1,7 +1,7 @@
 # LeetCode Visualizer
 
 A Chrome and Firefox extension that draws the trees and graphs in your LeetCode test cases,
-right on the problem page.
+right on the problem page, and steps through your Python solution line by line.
 
 - **Binary trees** — level-order arrays like `[1,2,3,null,4]`
 - **Graphs** — edge lists `[[0,1],[1,2]]` (optional weight: `[[0,1,5]]`), adjacency lists `[[1,2],[0],[0]]` or adjacency matrices `[[1,1,0],[1,1,0],[0,0,1]]`, directed or undirected
@@ -18,6 +18,21 @@ pan and drag nodes to move them; **Fit** (or a double-click) frames the drawing 
 
 If LeetCode's panel layout isn't found, a floating **Visualize** button appears in the bottom-right
 corner instead, opening the same view in a panel you can drag and resize.
+
+## Debugger
+
+The **Debugger** tab, next to Visualize, runs your Python 3 solution on a test case in the browser
+and records every step. Pick the case (your Testcase box or one of the examples, editable before
+you run), press **Debug**, then step forward and back with the buttons, the slider or the ← → keys.
+Each step shows your code with the current line, the call stack, the variables, and the input tree
+with the node you're on highlighted. The end shows what your solution returned.
+
+- **Python 3 only.** Other languages get a message; class-design problems (like LRU Cache) and
+  `Node` inputs (Clone Graph, N-ary trees) aren't supported yet.
+- **Limits:** a run stops after 10,000 steps or 5 seconds, keeping what it recorded.
+- **Runs locally.** Python is [Pyodide](https://pyodide.org) 314.0.8 from the npm `pyodide`
+  package, bundled inside the extension (about 13 MB) and loaded only when you open the Debugger
+  tab. Your code never leaves your browser.
 
 ### Build
 
@@ -61,7 +76,13 @@ npm install
 npm test                       # unit tests
 npm run build                  # both extensions into dist-extension/chrome and dist-extension/firefox
 node tests/extension-check.cjs # browser check against LeetCode-like fixtures (needs Playwright)
+npm run build:test             # Chrome build that also runs on http://localhost: dist-extension/chrome-test
+node tests/debugger-check.cjs  # browser check of the Debugger, loading that build as a real extension
 ```
+
+Each build mode runs three Vite builds (`scripts/build-extension.sh`): the content script
+(`vite.extension.config.ts`), the main-world script that reads LeetCode's code editor, and the
+debugger page with its worker and Pyodide (`vite.parts.config.ts`).
 
 Every push and pull request runs the tests and builds both extensions
 (`.github/workflows/build.yml`); the builds are attached to the run as artifacts.
@@ -97,6 +118,7 @@ AMO never signs the same version twice, so every release needs a new version.
 
 - `src/core/` — DOM-free parsers, layout, test-case extraction and LeetCode parameter types
 - `src/ui/` — SVG rendering of trees and graphs, and their styles
-- `src/extension/` — content script: the Visualize tab, the floating fallback, page scanning, problem metadata
+- `src/extension/` — content script: the Visualize and Debugger tabs, the floating fallback, page scanning, problem metadata
+- `src/extension/debugger/` — the debugger page, its worker, and `runner.py`, the Python tracer
 - `extension/` — the extension manifest (per-browser additions are in `vite.extension.config.ts`) and icons
 - `tests/` — browser check and its fixture pages
