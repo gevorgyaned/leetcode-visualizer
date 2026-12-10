@@ -1,3 +1,4 @@
+import { installCodeProbe } from './debugger/code';
 import { createFloating } from './floating';
 import { isOurs } from './host';
 import { fetchProblem, slugFromPath, type Problem } from './meta';
@@ -9,6 +10,7 @@ const FALLBACK_AFTER_MS = 5000;
 
 if (!document.documentElement.hasAttribute('data-lcv-loaded')) {
   document.documentElement.setAttribute('data-lcv-loaded', '');
+  if (__LCV_TEST__) installCodeProbe();
   start();
 }
 

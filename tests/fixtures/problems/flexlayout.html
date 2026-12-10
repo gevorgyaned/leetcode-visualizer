@@ -118,5 +118,36 @@
       // Test hook: a full re-render that wipes the container, like a layout reset.
       window.resetLayout = () => { document.getElementById('left-tabs').replaceChildren(); render(); };
     </script>
+    <!-- Like LeetCode's code panel: the solution editor sits in #editor, with the language button. -->
+    <div id="editor" style="position: absolute; left: 650px; top: 400px; width: 600px; height: 200px">
+      <button data-e2e-locator="lang-selector-button" data-e2e-lang="python3">Python3</button>
+      <div class="monaco-host" id="solution-editor" style="width: 100%; height: 160px"></div>
+    </div>
+    <div id="helper-editor" style="width: 0; height: 0"></div>
+    <script>
+      // A stand-in for LeetCode's Monaco global: the solution editor inside #editor and a hidden
+      // plaintext helper editor outside it. Test hooks: __setCode(text), __setLang(id), __dropEditor().
+      (() => {
+        const model = (value, lang) => ({ getValue: () => value, getLanguageId: () => lang, set(v) { value = v; }, setLang(l) { lang = l; } });
+        const solution = model(
+          'class Solution:\n    def hasPathSum(self, root: Optional[TreeNode], targetSum: int) -> bool:\n' +
+            '        if not root:\n            return False\n' +
+            '        if not root.left and not root.right:\n            return root.val == targetSum\n' +
+            '        rest = targetSum - root.val\n' +
+            '        return self.hasPathSum(root.left, rest) or self.hasPathSum(root.right, rest)\n',
+          'python3',
+        );
+        const helper = model('', 'plaintext');
+        const editor = (id, m) => ({ getContainerDomNode: () => document.getElementById(id), getModel: () => m });
+        let editors = [editor('helper-editor', helper), editor('solution-editor', solution)];
+        window.monaco = { editor: { getEditors: () => editors, getModels: () => editors.map((e) => e.getModel()) } };
+        window.__setCode = (v) => solution.set(v);
+        window.__setLang = (l) => {
+          solution.setLang(l);
+          document.querySelector('[data-e2e-locator="lang-selector-button"]').dataset.e2eLang = l;
+        };
+        window.__dropEditor = () => (editors = [editors[0]]);
+      })();
+    </script>
   </body>
 </html>

@@ -35,6 +35,31 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${
       .catch(() => null);
     check('smoke: Pyodide answers', python !== null, python ?? 'no answer');
     await s.close();
+
+    // ---- Reading the solution from LeetCode's editor (through the main-world bridge) ----
+    const base = `http://localhost:${server.address().port}`;
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(base + '/problems/path-sum/');
+    await p.waitForTimeout(500);
+    /** Asks the content script (test build) to read the code; resolves to what getCode returned. */
+    const probe = async () => {
+      await p.evaluate(() => {
+        delete document.documentElement.dataset.lcvCodeProbe;
+        window.dispatchEvent(new CustomEvent('lcv-test-get-code'));
+      });
+      return p
+        .waitForFunction(() => document.documentElement.dataset.lcvCodeProbe, null, { timeout: 5000 })
+        .then(() => p.evaluate(() => JSON.parse(document.documentElement.dataset.lcvCodeProbe)))
+        .catch(() => ({ error: 'no answer' }));
+    };
+    const got = await probe();
+    check('editor bridge reads the solution', got.lang === 'python3' && /def hasPathSum/.test(got.code ?? ''), JSON.stringify(got).slice(0, 120));
+    check('editor bridge ignores the helper editor', typeof got.code === 'string' && got.code.length > 0);
+    await p.evaluate(() => window.__dropEditor());
+    const none = await probe();
+    check('missing editor is reported', none.error === 'no-editor', JSON.stringify(none));
+    await p.close();
   } finally {
     check('smoke: no page errors', errs.length === 0, errs.join(' | '));
     await ctx.close();

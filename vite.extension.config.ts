@@ -64,6 +64,7 @@ export default defineConfig(({ mode: m }) => {
   const mode = checkMode(m);
   return {
     publicDir: 'extension/public',
+    define: { __LCV_TEST__: JSON.stringify(mode === 'chrome-test') },
     plugins: [manifest(mode)],
     build: {
       outDir: `dist-extension/${mode}`,

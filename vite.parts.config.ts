@@ -27,9 +27,11 @@ export default defineConfig(({ mode: m }): UserConfig => {
   const outDir = resolve(`dist-extension/${mode}`);
   const minify = targetOf(mode) === 'chrome';
   const part = process.env.LCV_PART;
+  const define = { __LCV_TEST__: JSON.stringify(mode === 'chrome-test') };
   if (part === 'editor') {
     return {
       publicDir: false,
+      define,
       build: {
         outDir,
         emptyOutDir: false,
@@ -43,6 +45,7 @@ export default defineConfig(({ mode: m }): UserConfig => {
       root: 'src/extension/debugger',
       base: './',
       publicDir: false,
+      define,
       plugins: [copyPyodide(outDir)],
       worker: { format: 'es', rollupOptions: { output: { entryFileNames: 'worker.js' } } },
       build: {
