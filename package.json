@@ -6,9 +6,10 @@
   "scripts": {
     "build": "npm run build:extension",
     "build:extension": "tsc --noEmit && npm run build:chrome && npm run build:firefox",
-    "build:chrome": "vite build -c vite.extension.config.ts --mode chrome",
-    "build:firefox": "vite build -c vite.extension.config.ts --mode firefox",
-    "test": "vitest run"
+    "build:chrome": "sh scripts/build-extension.sh chrome",
+    "build:firefox": "sh scripts/build-extension.sh firefox",
+    "test": "vitest run",
+    "build:test": "sh scripts/build-extension.sh chrome-test"
   },
   "devDependencies": {
     "@types/d3-drag": "^3.0.7",
@@ -23,6 +24,7 @@
     "d3-drag": "^3.0.1",
     "d3-force": "^3.0.1",
     "d3-selection": "^3.0.1",
-    "d3-zoom": "^3.0.1"
+    "d3-zoom": "^3.0.1",
+    "pyodide": "314.0.8"
   }
 }
