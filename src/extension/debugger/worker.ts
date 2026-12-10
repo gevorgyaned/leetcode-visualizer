@@ -2,15 +2,11 @@
 // Pyodide is loaded from the copy bundled in the extension (pyodide/ at the extension's root), never
 // from the network.
 import RUNNER from './runner.py?raw';
-import type { WorkerIn, WorkerOut } from './recording';
+import { MAX_SECONDS, MAX_STEPS, type WorkerIn, type WorkerOut } from './recording';
 
 type PyodideAPI = { runPython(code: string): unknown; globals: { get(name: string): unknown } };
 type LoadPyodide = (opts: { indexURL: string }) => Promise<PyodideAPI>;
 type Run = (code: string, method: string, args: string, maxSteps: number, maxSeconds: number) => string;
-
-/** Limits from the design: 10 000 recorded steps or 5 seconds of run time, whichever comes first. */
-export const MAX_STEPS = 10_000;
-export const MAX_SECONDS = 5;
 
 const indexURL = new URL('/pyodide/', self.location.origin).href;
 const post = (msg: WorkerOut | { type: 'ready'; python: string }) => self.postMessage(msg);

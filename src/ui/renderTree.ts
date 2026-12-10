@@ -5,8 +5,11 @@ import { NODE_R, drawNode, el } from './svg';
 const DX = 52;
 const DY = 76;
 
-/** Draws a tree into `layer` with the root at (0, 0); returns the drawing's bounds, or null when empty. */
-export function renderTree(layer: SVGGElement, root: TreeNode | null): Bounds | null {
+/**
+ * Draws a tree into `layer` with the root at (0, 0); returns the drawing's bounds, or null when empty.
+ * The node whose id is `highlight` gets the class `current`.
+ */
+export function renderTree(layer: SVGGElement, root: TreeNode | null, highlight?: number): Bounds | null {
   layer.replaceChildren();
   const { nodes, edges, width, height } = layoutTree(root);
   if (nodes.length === 0) return null;
@@ -21,7 +24,9 @@ export function renderTree(layer: SVGGElement, root: TreeNode | null): Bounds | 
   const nodeLayer = el('g', {}, layer);
   for (const n of nodes) {
     const p = pos.get(n.id)!;
-    drawNode(nodeLayer, n.val).setAttribute('transform', `translate(${p.x},${p.y})`);
+    const g = drawNode(nodeLayer, n.val);
+    g.setAttribute('transform', `translate(${p.x},${p.y})`);
+    if (n.id === highlight) g.classList.add('current');
   }
   return {
     x: -NODE_R,

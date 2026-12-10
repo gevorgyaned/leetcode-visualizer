@@ -1,5 +1,9 @@
 // The recording runner.py produces: every step of one run of the user's solution.
 
+/** Limits from the design: 10 000 recorded steps or 5 seconds of run time, whichever comes first. */
+export const MAX_STEPS = 10_000;
+export const MAX_SECONDS = 5;
+
 /** A value as shown in the debugger. */
 export type PyValue =
   /** `repr()`, capped at 200 characters. */

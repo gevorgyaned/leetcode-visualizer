@@ -86,6 +86,7 @@ describe('runner', () => {
   it('syntax error is reported with its line', () => {
     const rec = run('class Solution:\n    def f(self):\n        return (', 'f', []);
     expect(rec.outcome).toMatchObject({ kind: 'exception', type: 'SyntaxError', line: 3 });
+    expect((rec.outcome as { message: string }).message).toBe("'(' was never closed");
     expect(rec.steps).toEqual([]);
   });
 

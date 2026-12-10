@@ -47,17 +47,31 @@ function valueEditors(doc: Document, isOurs: (el: Element) => boolean): string[]
     .map(lines);
 }
 
+/**
+ * The Testcase box's values, one string per parameter in order, or null when they can't be matched
+ * to the problem's parameters.
+ */
+export function testcaseValues(doc: Document, isOurs: (el: Element) => boolean, problem: Problem | null): string[] | null {
+  const params = problem?.params ?? [];
+  if (params.length === 0) return null;
+  const groups = valueEditors(doc, isOurs);
+  // The raw-source editor holds every argument, one per line.
+  const whole = groups.find((g) => g.length === params.length && g.length > 1);
+  if (whole) return whole;
+  // Otherwise one editor per parameter, in order.
+  const singles = groups.filter((g) => g.length === 1).map((g) => g[0]);
+  return singles.length === params.length ? singles : null;
+}
+
+/** The problem's examples as values, one string per parameter (from LeetCode's metadata). */
+export function exampleValues(problem: Problem | null): string[][] {
+  return (problem?.examples ?? []).map(lines).filter((v) => v.length === (problem?.params.length ?? -1));
+}
+
 function testcaseCandidates(doc: Document, isOurs: (el: Element) => boolean, problem: Problem | null): Candidate[] {
   const params = problem?.params ?? [];
-  if (params.length > 0) {
-    const groups = valueEditors(doc, isOurs);
-    // The raw-source editor holds every argument, one per line.
-    const whole = groups.find((g) => g.length === params.length && g.length > 1);
-    if (whole) return candidatesFromValues(whole, params, 'testcase');
-    // Otherwise one editor per parameter, in order.
-    const singles = groups.filter((g) => g.length === 1).map((g) => g[0]);
-    if (singles.length === params.length) return candidatesFromValues(singles, params, 'testcase');
-  }
+  const values = testcaseValues(doc, isOurs, problem);
+  if (values) return candidatesFromValues(values, params, 'testcase');
   const kinds = new Map(params.map((p) => [p.name, p.kind]));
   return [...doc.querySelectorAll(EDITABLE)]
     .filter((el) => !isOurs(el))

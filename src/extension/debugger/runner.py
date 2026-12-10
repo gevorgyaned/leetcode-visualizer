@@ -288,7 +288,9 @@ def _error_line(exc):
 
 
 def _exception(exc):
-    return {"kind": "exception", "type": type(exc).__name__, "message": str(exc), "line": _error_line(exc)}
+    # A SyntaxError's str() repeats the file and line; its msg is the sentence alone.
+    message = exc.msg if isinstance(exc, SyntaxError) and exc.msg else str(exc)
+    return {"kind": "exception", "type": type(exc).__name__, "message": message, "line": _error_line(exc)}
 
 
 def run(code, method, args_json, max_steps, max_seconds):

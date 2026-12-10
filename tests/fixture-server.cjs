@@ -8,11 +8,17 @@ const repo = path.resolve(__dirname, '..');
 const fixture = (name) => path.join(repo, 'tests/fixtures', name);
 const PAGES = {
   '/problems/path-sum/': fixture('problems/flexlayout.html'),
+  '/problems/clone-graph/': fixture('problems/flexlayout.html'),
   '/problems/leetcode-like/': fixture('problems/leetcode-like.html'),
   '/problems/empty/': fixture('problems/empty.html'),
   '/problemset/': fixture('problemset.html'),
 };
 const QUESTIONS = {
+  'clone-graph': {
+    metaData: JSON.stringify({ name: 'cloneGraph', params: [{ name: 'node', type: 'Node' }], return: { type: 'Node' } }),
+    exampleTestcaseList: ['[[2,4],[1,3],[2,4],[1,3]]'],
+    topicTags: [{ slug: 'graph' }],
+  },
   'path-sum': {
     metaData: JSON.stringify({ name: 'hasPathSum', params: [{ name: 'root', type: 'TreeNode' }, { name: 'targetSum', type: 'integer' }], return: { type: 'boolean' } }),
     exampleTestcaseList: ['[5,4,8,11,null,13,4,7,2,null,null,null,1]\n22', '[1,2,3]\n5'],

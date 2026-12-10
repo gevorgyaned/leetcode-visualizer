@@ -51,13 +51,15 @@ svg.stale {
 }
 
 .node:hover circle,
-.node.active circle {
+.node.active circle,
+.node.current circle {
   fill: var(--highlight);
 }
 
 
 /* Node labels stay dark on the yellow highlight, in light and dark themes. */
 .node:hover text,
-.node.active text {
+.node.active text,
+.node.current text {
   fill: #262626;
 }
