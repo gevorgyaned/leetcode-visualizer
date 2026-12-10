@@ -19,7 +19,10 @@ tree being worked on, without leaving the problem page.
   the problem's `metaData` (`name`, `params`, `return`).
 - Input prefilled with the failing case: LeetCode's latest result panel when it shows a failing case
   (Run: the first case marked wrong; Submit: "Wrong Answer" / "Runtime Error" last input), otherwise
-  the first case in the Testcase editor. Editable before pressing Debug, like the Visualize input.
+  the first case in the Testcase editor, with a picker for the other cases. Editable before pressing
+  Debug, like the Visualize input. Reading the result panel is built only once its markup has been
+  captured from the live page (see Constraints); until then the Testcase box is the only source,
+  and the rest of the debugger does not depend on it.
 - Record-then-replay: run once with `sys.settrace`, record every step, then scrub freely. Controls:
   first, back, forward, last, and a slider; keyboard ← / → when the tab has focus.
 - Per step: read-only code with the current line marked; call stack (function names and the
@@ -69,12 +72,28 @@ tree being worked on, without leaving the problem page.
   `'wasm-unsafe-eval'` in MV3 `extension_pages` and web-accessible extension iframes. First build
   task: the user loads a test build in Firefox (`about:debugging` → Load Temporary Add-on) and
   confirms the same spike result. If it fails, stop and come back to the design.
-- **Reading the user's code:** the content script runs in an isolated world and cannot see the
-  page's `monaco` global. A main-world script (a `content_scripts` entry with `"world": "MAIN"`,
-  supported by Chrome 111+ and Firefox 128+) reads `monaco.editor.getModels()` and answers over
-  `window.postMessage`, along with the editor's language. Not yet verified on the live page; verify
-  early. Fallback if `monaco` is not a global: read LeetCode's saved draft from `localStorage`
-  (key to be found on the live page). If neither works, the tab says it can't read the code.
+- **Reading the user's code (verified on the live page, 2026-12-10, problem 310):** the content
+  script runs in an isolated world and cannot see the page's globals. A main-world script (a
+  `content_scripts` entry with `"world": "MAIN"`, Chrome 111+ / Firefox 128+) answers over
+  `window.postMessage`. On LeetCode `window.monaco` is a page global. Two models exist: the solution
+  (`inmemory://model/1` at the time) and an empty hidden `plaintext` helper; the URI is not to be
+  relied on. Pick the editor with `monaco.editor.getEditors().find(e =>
+  e.getContainerDomNode().closest('#editor'))` and read `editor.getModel().getValue()`. The same
+  model is reused when the language changes. No `localStorage` key holds a code draft (drafts look
+  to live in IndexedDB `LeetCode-problems` / `problem_code`), so there is no fallback: if the
+  editor can't be found, the tab says it can't read the code.
+- **Python 3 vs Python 2 (verified):** the model's language id is `python3` with Python3 selected
+  (`cpp` with C++), and the language button `button[data-e2e-locator="lang-selector-button"]`
+  inside `#editor` carries `data-e2e-lang="python3"`. Use the model's language id, with
+  `data-e2e-lang` as a cross-check; never its text, and never the `localStorage` `*_lang` keys
+  (they lagged behind the editor in the capture). Only `python3` is accepted; anything else gets
+  the "runs Python 3 solutions" message. The `python` (Python 2) id was not seen; it is refused
+  like any other language.
+- **Testcase box (verified locators):** `[data-e2e-locator="console-testcase-tag"]` ("Case 1",
+  "Case 2", …) and `[data-e2e-locator="console-testcase-input"]` (one per parameter). The existing
+  `scan.ts` already reads the Testcase editors; the Debugger reuses it.
+- **Result panel: not captured yet.** With no result, the Test Result tab says "You must run your
+  code first". See the input rule in Goals.
 - Extension size grows from ~100 KB to ~13 MB. Fine for unlisted AMO and developer-mode Chrome.
   `web-ext sign` uploads the source zip (`git archive`); Pyodide comes from npm, so the source zip
   stays small. AMO reviewers may ask about the bundled wasm; it is a published npm package, note it
@@ -112,7 +131,7 @@ A server-side runner was ruled out: the project has no backend and code must sta
     execs the user code compiled as `<solution>`, calls `Solution().<name>(*args)` under
     `sys.settrace`, and records only frames from `<solution>`.
 - `src/extension/editor-bridge.ts` → `editor.js` (main world): answers `{type:'lcv-get-code'}` with
-  `{code, lang}`.
+  `{code, lang}` using the verified lookup above, or `{error}` when there is no editor.
 - `src/extension/debugTab.ts`: the second tab. The tab and overlay logic in `tab.ts` is generalised so
   that two tabs (Visualize, Debugger) share it: one overlay open at a time; opening one closes the
   other. The Debugger overlay's content is the iframe.
@@ -120,8 +139,9 @@ A server-side runner was ruled out: the project has no backend and code must sta
   a JSON description the runner can rebuild: `TreeNode` → level-order list, `ListNode` → list,
   everything else plain JSON (`integer`, `string`, `boolean`, arrays, `character` …). Reuses the
   existing lexer. Also formats a recorded value back to LeetCode notation.
-- `src/extension/failing.ts` (new): finds the failing case and expected output in LeetCode's result
-  panel. Its selectors must be found on the live page and captured into a fixture.
+- `src/extension/failing.ts` (new, last task): finds the failing case and expected output in
+  LeetCode's result panel, from captured markup saved as fixtures. Skipped in this round if no
+  capture has arrived by then.
 
 ### Supported types (builder's call, recorded here)
 
