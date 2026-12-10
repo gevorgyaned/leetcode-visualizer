@@ -56,3 +56,16 @@ export function candidatesFromValues(values: string[], params: Param[], source: 
   }
   return values.flatMap((v) => extractCandidates(v, source, { strict: true }));
 }
+
+/** The solution method's name and return type from `metaData`; nulls for class-design problems or bad JSON. */
+export function parseSignature(metaData: string): { method: string | null; returnType: string | null } {
+  try {
+    const m = JSON.parse(metaData) as { name?: unknown; return?: { type?: unknown }; classname?: unknown };
+    if (typeof m?.name === 'string' && !m.classname) {
+      return { method: m.name, returnType: typeof m.return?.type === 'string' ? m.return.type : null };
+    }
+  } catch {
+    // fall through
+  }
+  return { method: null, returnType: null };
+}

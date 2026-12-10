@@ -1,12 +1,10 @@
-import type { Candidate } from '../core/candidates';
 import { OURS_ATTR, createHost, syncTheme } from './host';
-import { createView, type View } from './view';
 
-const TAB_ATTR = 'data-lcv-tab';
 const SELECTED = 'flexlayout__tab_button--selected';
 const UNSELECTED = 'flexlayout__tab_button--unselected';
 
-const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+/** The Visualize tab's icon: a small tree. */
+export const TREE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
 <line x1="12" y1="7" x2="6.5" y2="16"/><line x1="12" y1="7" x2="17.5" y2="16"/>
 <circle cx="12" cy="5" r="2.6" fill="currentColor"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/></svg>`;
 
@@ -115,24 +113,47 @@ const insideFrame = (pane: Element, tabset: Element, layout: Element) => {
 
 const isVisible = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
 
+/** What fills one of our tab overlays. The Visualize tab's `View` is one. */
+export interface TabContent {
+  refresh(): void;
+  liveUpdate(): void;
+  destroy(): void;
+}
+
+/** One of our tabs in LeetCode's left panel. */
+export interface TabSpec {
+  label: string;
+  /** Attribute that marks this tab's button, e.g. `data-lcv-tab`. */
+  attr: string;
+  title: string;
+  /** SVG markup for the tab's icon. */
+  icon: string;
+  /** Fills a new overlay. Called on the first open, and again after a reset or a re-render. */
+  mount(container: HTMLElement): TabContent;
+  /** Keep the overlay (hidden) when the tab closes, so an iframe inside doesn't reload. */
+  keepAlive?: boolean;
+  /** Called just before the overlay opens: close any other tab of ours first. */
+  beforeOpen?(): void;
+}
+
 /** Builds our tab button by cloning a native one, so it picks up LeetCode's own styling. */
-function makeButton(template: Element): HTMLElement {
+function makeButton(template: Element, spec: TabSpec): HTMLElement {
   const button = template.cloneNode(true) as HTMLElement;
   button.removeAttribute('data-layout-path');
   button.removeAttribute('id');
   button.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
   button.classList.remove(SELECTED);
   button.classList.add(UNSELECTED);
-  button.setAttribute(TAB_ATTR, '');
+  button.setAttribute(spec.attr, '');
   button.setAttribute(OURS_ATTR, 'tab');
-  button.title = 'Draw the test case';
+  button.title = spec.title;
   // LeetCode's own tabs aren't focusable; ours is, so the visualizer can be opened from the keyboard.
   button.tabIndex = 0;
   button.setAttribute('role', 'button');
 
   const oldIcon = button.querySelector('svg');
   if (oldIcon) {
-    const icon = document.createRange().createContextualFragment(ICON).firstElementChild as SVGElement;
+    const icon = document.createRange().createContextualFragment(spec.icon).firstElementChild as SVGElement;
     for (const a of ['class', 'width', 'height']) {
       const v = oldIcon.getAttribute(a);
       if (v !== null) icon.setAttribute(a, v);
@@ -144,31 +165,40 @@ function makeButton(template: Element): HTMLElement {
   let labelled = false;
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!n.textContent?.trim()) continue;
-    n.textContent = 'Visualize';
+    n.textContent = spec.label;
     labelled = true;
   }
-  if (!labelled) button.append('Visualize');
+  if (!labelled) button.append(spec.label);
   return button;
 }
 
 export interface Tab {
   /** Injects the tab if LeetCode's layout is present; returns whether it is. Call after every DOM change. */
   ensure(): boolean;
-  view(): View | null;
+  /** The open overlay's content, or null when closed. */
+  view(): TabContent | null;
   syncTheme(): void;
+  /** Closes the overlay (a kept-alive one is only hidden). */
+  close(): void;
+  /** Closes the overlay and drops a kept-alive one too (e.g. on navigation to another problem). */
+  reset(): void;
 }
 
-/** The Visualize tab in LeetCode's left panel, with an overlay over that panel's content. */
-export function createTab(scan: () => Candidate[]): Tab {
+interface Overlay {
+  host: HTMLElement;
+  view: TabContent;
+  pane: Element;
+  tabset: Element;
+  layout: Element;
+  ro: ResizeObserver;
+}
+
+/** One of our tabs in LeetCode's left panel, with an overlay over that panel's content. */
+export function createTab(spec: TabSpec): Tab {
   let button: HTMLElement | null = null;
-  let overlay: {
-    host: HTMLElement;
-    view: View;
-    pane: Element;
-    tabset: Element;
-    layout: Element;
-    ro: ResizeObserver;
-  } | null = null;
+  let overlay: Overlay | null = null;
+  /** A closed keepAlive overlay, hidden in place. */
+  let kept: Overlay | null = null;
   let flipped: Element | null = null;
   const watched = new WeakSet<Element>();
 
@@ -176,8 +206,13 @@ export function createTab(scan: () => Candidate[]): Tab {
   const close = (restore = true) => {
     if (!overlay) return;
     overlay.ro.disconnect();
-    overlay.view.destroy();
-    overlay.host.remove();
+    if (spec.keepAlive && overlay.host.isConnected) {
+      overlay.host.style.display = 'none';
+      kept = overlay;
+    } else {
+      overlay.view.destroy();
+      overlay.host.remove();
+    }
     overlay = null;
     if (!restore) flipped = null;
     if (flipped && restore) {
@@ -248,12 +283,26 @@ export function createTab(scan: () => Candidate[]): Tab {
     const pane = tabset && layout && findPane(tabset, layout);
     if (!tabset || !layout || !pane || !button) return;
     if (overlay) return;
+    spec.beforeOpen?.();
     flipped = [...tabset.querySelectorAll(`.${SELECTED}`)].find((b) => b !== button) ?? null;
     flipped?.classList.remove(SELECTED);
     flipped?.classList.add(UNSELECTED);
     button.classList.remove(UNSELECTED);
     button.classList.add(SELECTED);
 
+    const ro = new ResizeObserver(position);
+    ro.observe(pane);
+    ro.observe(layout);
+    if (kept && kept.host.isConnected && kept.layout === layout) {
+      kept.host.style.display = '';
+      syncTheme(kept.host);
+      overlay = { ...kept, pane, tabset, ro };
+      kept = null;
+      position();
+      overlay.view.refresh();
+      return;
+    }
+    drop();
     const { host, root } = createHost('overlay');
     host.className = 'lcv-overlay';
     Object.assign(host.style, { position: 'absolute', zIndex: '50', overflow: 'hidden' });
@@ -262,16 +311,21 @@ export function createTab(scan: () => Candidate[]): Tab {
     container.className = 'tab-view';
     root.append(container);
     layout.append(host);
-    const view = createView(container, scan);
-    // A press inside the visualizer activates the panel, as a press inside a native panel does.
+    const view = spec.mount(container);
+    // A press inside the overlay activates the panel, as a press inside a native panel does.
     // Capture phase: the drawing's zoom and drag handlers stop mousedown from bubbling.
     host.addEventListener('mousedown', activate, true);
-    const ro = new ResizeObserver(position);
-    ro.observe(pane);
-    ro.observe(layout);
     overlay = { host, view, pane, tabset, layout, ro };
     position();
     view.refresh();
+  };
+
+  /** Drops a kept-alive overlay. */
+  const drop = () => {
+    if (!kept) return;
+    kept.view.destroy();
+    kept.host.remove();
+    kept = null;
   };
 
   window.addEventListener('resize', position);
@@ -287,10 +341,12 @@ export function createTab(scan: () => Candidate[]): Tab {
       if (!button || !container.contains(button)) {
         // React re-rendered (or we navigated): drop stale pieces and inject again.
         close();
-        document.querySelectorAll(`[${TAB_ATTR}]`).forEach((b) => b.remove());
-        const template = container.querySelector('.flexlayout__tab_button');
+        drop();
+        document.querySelectorAll(`[${spec.attr}]`).forEach((b) => b.remove());
+        // Clone a native tab (not one of ours: those carry our label, icon and handlers).
+        const template = container.querySelector(`.flexlayout__tab_button:not([${OURS_ATTR}])`);
         if (!template) return false;
-        button = makeButton(template);
+        button = makeButton(template, spec);
         button.addEventListener('click', (e) => {
           e.stopPropagation();
           open();
@@ -320,7 +376,7 @@ export function createTab(scan: () => Candidate[]): Tab {
             (ev) => {
               const e = ev as MouseEvent;
               const target = (e.target as Element).closest('.flexlayout__tab_button');
-              if (!overlay || e.button !== 0 || !target || target.hasAttribute(TAB_ATTR)) return;
+              if (!overlay || e.button !== 0 || !target || target.getAttribute(OURS_ATTR) === 'tab') return;
               const { clientX: x, clientY: y } = e;
               const up = (u: MouseEvent) => {
                 document.removeEventListener('mouseup', up, true);
@@ -334,12 +390,19 @@ export function createTab(scan: () => Candidate[]): Tab {
         container.append(button);
       }
       // LeetCode selected a tab itself (e.g. the submission result): get out of its way.
-      const other = [...container.querySelectorAll(`.${SELECTED}`)].some((b) => b !== button && b !== flipped);
+      const other = [...container.querySelectorAll(`.${SELECTED}`)].some(
+        (b) => b !== button && b !== flipped && b.getAttribute(OURS_ATTR) !== 'tab',
+      );
       if (overlay && other) close(false);
       position();
       return true;
     },
     view: () => overlay?.view ?? null,
     syncTheme: () => overlay && syncTheme(overlay.host),
+    close: () => close(),
+    reset: () => {
+      close();
+      drop();
+    },
   };
 }

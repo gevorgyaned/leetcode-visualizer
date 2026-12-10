@@ -1,9 +1,12 @@
-import { parseParams, type Param } from '../core/problem';
+import { parseParams, parseSignature, type Param } from '../core/problem';
 
 export interface Problem {
   params: Param[];
   /** One string per example test case, one argument per line. */
   examples: string[];
+  /** The solution method's name and return type; null for class-design problems. */
+  method: string | null;
+  returnType: string | null;
 }
 
 const QUERY = `query lcvQuestion($titleSlug: String!) {
@@ -45,6 +48,7 @@ export function fetchProblem(slug: string): Promise<Problem | null> {
         if (!q) return null;
         const tags = Array.isArray(q.topicTags) ? q.topicTags.map((t: { slug?: string }) => t?.slug ?? '') : [];
         return {
+          ...parseSignature(String(q.metaData ?? '')),
           params: parseParams(String(q.metaData ?? ''), tags),
           examples: Array.isArray(q.exampleTestcaseList) ? q.exampleTestcaseList.map(String) : [],
         };

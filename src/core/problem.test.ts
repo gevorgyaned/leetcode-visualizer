@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidatesFromValues, parseParams } from './problem';
+import { candidatesFromValues, parseParams, parseSignature } from './problem';
 
 const meta = (params: { name: string; type: string }[]) => JSON.stringify({ name: 'f', params, return: { type: 'void' } });
 
@@ -51,5 +51,17 @@ describe('candidatesFromValues', () => {
   it('falls back to heuristics when the counts differ', () => {
     const c = candidatesFromValues(['[[0,1]]'], params, 'testcase');
     expect(c).toEqual([{ input: '[[0,1]]', source: 'testcase', kind: 'graph' }]);
+  });
+});
+
+describe('parseSignature', () => {
+  it('reads the method name and return type', () => {
+    const meta = JSON.stringify({ name: 'hasPathSum', params: [{ name: 'root', type: 'TreeNode' }], return: { type: 'boolean' } });
+    expect(parseSignature(meta)).toEqual({ method: 'hasPathSum', returnType: 'boolean' });
+  });
+
+  it('gives nulls for class-design problems and bad JSON', () => {
+    expect(parseSignature(JSON.stringify({ classname: 'LRUCache', methods: [] }))).toEqual({ method: null, returnType: null });
+    expect(parseSignature('{')).toEqual({ method: null, returnType: null });
   });
 });

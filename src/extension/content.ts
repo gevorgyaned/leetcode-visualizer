@@ -1,9 +1,11 @@
 import { installCodeProbe } from './debugger/code';
+import { debuggerTab } from './debugger/debugTab';
 import { createFloating } from './floating';
 import { isOurs } from './host';
 import { fetchProblem, slugFromPath, type Problem } from './meta';
 import { scanPage } from './scan';
-import { createTab } from './tab';
+import { TREE_ICON, createTab } from './tab';
+import { createView } from './view';
 
 /** How long to wait for LeetCode's panel layout before showing the floating button instead. */
 const FALLBACK_AFTER_MS = 5000;
@@ -20,15 +22,25 @@ function start() {
   let problemPageSince = 0;
 
   const scan = () => scanPage(document, isOurs, problem);
-  const tab = createTab(scan);
+  // Two tabs in LeetCode's left panel; opening one closes the other.
+  const tab = createTab({
+    label: 'Visualize',
+    attr: 'data-lcv-tab',
+    title: 'Draw the test case',
+    icon: TREE_ICON,
+    mount: (container) => createView(container, scan),
+    beforeOpen: () => debug.close(),
+  });
+  const debug = createTab(debuggerTab({ problem: () => problem, scan }, () => tab.close()));
   const floating = createFloating(scan);
-  const views = () => [tab.view(), floating.view()].filter((v) => v !== null);
+  const views = () => [tab.view(), debug.view(), floating.view()].filter((v) => v !== null);
 
   const tick = () => {
     const nextSlug = slugFromPath(location.pathname);
     if (nextSlug !== slug) {
       slug = nextSlug;
       problem = null;
+      debug.reset();
       problemPageSince = Date.now();
       if (nextSlug) {
         fetchProblem(nextSlug).then((p) => {
@@ -39,8 +51,10 @@ function start() {
       }
     }
     const hasTab = slug !== null && tab.ensure();
+    if (hasTab) debug.ensure();
     floating.setVisible(slug !== null && !hasTab && Date.now() - problemPageSince >= FALLBACK_AFTER_MS);
     tab.syncTheme();
+    debug.syncTheme();
     floating.syncTheme();
   };
 
