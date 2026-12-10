@@ -29,6 +29,7 @@ self.onmessage = async (e: MessageEvent<WorkerIn | { type: 'ping' }>) => {
   if (msg?.type !== 'run') return;
   try {
     const { run } = await ready;
+    post({ type: 'started', id: msg.id });
     post({ type: 'done', id: msg.id, recording: run(msg.code, msg.method, JSON.stringify(msg.args), MAX_STEPS, MAX_SECONDS) });
   } catch (err) {
     post({ type: 'failed', id: msg.id, error: String(err) });

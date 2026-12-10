@@ -3,10 +3,11 @@
 // the recording. With ?smoke=1 it only checks that Python loads (browser check and Firefox check).
 import '../../ui/drawing.css';
 import './debugger.css';
-import { argType, buildArgs, formatResult, UnsupportedError, type RunArg } from '../../core/pyinput';
+import { argType, buildArgs, UnsupportedError, type RunArg } from '../../core/pyinput';
 import { createCanvas } from '../../ui/canvas';
 import { renderTree } from '../../ui/renderTree';
 import type { DebugCase, NeedContext, PageContext } from './messages';
+import { outcomeText, STOPPED_STEPS, STOPPED_TIME } from './outcome';
 import { MAX_SECONDS, type PyValue, type Recording, type Step, type WorkerIn, type WorkerOut } from './recording';
 import { treeFromSnap } from './snapshot';
 
@@ -16,8 +17,8 @@ const COPY = {
   noCode: "Couldn't read your code from the editor.",
   noProblem: "Couldn't load this problem's details. Reload the page and try again.",
   classDesign: "The debugger doesn't support class-design problems yet.",
-  stoppedSteps: 'Stopped after 10,000 steps.',
-  stoppedTime: 'Stopped after 5 seconds.',
+  stoppedSteps: STOPPED_STEPS,
+  stoppedTime: STOPPED_TIME,
   loading: 'Loading Python…',
   running: 'Running…',
 };
@@ -110,30 +111,37 @@ function main() {
   let worker = newWorker();
   /** A run waiting for Python to load, or for its answer. */
   let inFlight: WorkerIn | null = null;
-  const startWatchdog = () => {
+  /**
+   * Watches the run the worker is executing (even one the user has since replaced, which still
+   * blocks the worker). If it ignores its own limits (e.g. a bare `except:` swallowed the stop),
+   * replace the worker, and hand it the run that was waiting behind, if any.
+   */
+  const startWatchdog = (id: number) => {
     clearTimeout(watchdog);
     watchdog = window.setTimeout(() => {
-      // The run ignored its own limits (e.g. a bare `except:` swallowed the stop): replace the worker.
       worker.terminate();
       loaded = false;
       worker = newWorker();
       worker.onmessage = onWorker;
-      inFlight = null;
-      showOutcomeOnly(COPY.stoppedTime);
+      if (inFlight && inFlight.id !== id) {
+        result.textContent = COPY.loading;
+        worker.postMessage(inFlight);
+      } else {
+        inFlight = null;
+        showOutcomeOnly(COPY.stoppedTime);
+      }
     }, WATCHDOG_MS);
   };
   const onWorker = (e: MessageEvent<WorkerOut>) => {
     const msg = e.data;
     if (msg.type === 'loaded') {
       loaded = true;
-      if (inFlight) {
-        result.textContent = COPY.running;
-        startWatchdog();
-      }
+      if (inFlight) result.textContent = COPY.running;
       return;
     }
+    if (msg.type === 'started') return startWatchdog(msg.id);
+    clearTimeout(watchdog); // the worker is free again
     if (msg.id !== runId) return; // an answer to a run the user has since replaced
-    clearTimeout(watchdog);
     inFlight = null;
     if (msg.type === 'failed') return showOutcomeOnly(`The debugger failed: ${msg.error}`);
     showRecording(JSON.parse(msg.recording) as Recording);
@@ -192,7 +200,6 @@ function main() {
   // ---- running ----
   debugBtn.addEventListener('click', () => {
     runId++;
-    clearTimeout(watchdog);
     requestContext();
   });
 
@@ -223,7 +230,6 @@ function main() {
     pendingRun = { code: c.code.split('\n'), returnType: c.returnType, params: c.params, expected: c.expected };
     runView.hidden = true;
     result.textContent = loaded ? COPY.running : COPY.loading;
-    if (loaded) startWatchdog();
     worker.postMessage(msg);
   };
 
@@ -237,7 +243,7 @@ function main() {
     if (!pendingRun) return;
     const s: Shown = { rec, ...pendingRun };
     shown = s;
-    result.textContent = outcomeText(s);
+    result.textContent = outcomeText(s.rec, s.returnType, s.params, s.expected);
     if (rec.steps.length === 0) {
       runView.hidden = true;
       return;
@@ -257,20 +263,6 @@ function main() {
     );
     slider.max = String(rec.steps.length);
     goTo(1);
-  };
-
-  const outcomeText = (s: Shown): string => {
-    const { rec } = s;
-    if (rec.stopped === 'steps') return COPY.stoppedSteps;
-    if (rec.stopped === 'time') return COPY.stoppedTime;
-    const o = rec.outcome;
-    if (o.kind === 'exception') return `${o.type}: ${o.message}${o.line ? ` (line ${o.line})` : ''}`;
-    let text = `Returned ${formatResult(o.json, s.returnType ?? '')}`;
-    if (o.json === null && o.mutated !== undefined && s.params[0]) {
-      text = `${s.params[0].name} became ${formatResult(o.mutated, s.params[0].type)}`;
-    }
-    if (s.expected !== null) text += ` · Expected ${s.expected}`;
-    return text;
   };
 
   // ---- stepping ----

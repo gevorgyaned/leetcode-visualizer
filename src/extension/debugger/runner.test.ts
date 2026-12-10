@@ -90,6 +90,11 @@ describe('runner', () => {
     expect(rec.steps).toEqual([]);
   });
 
+  it('missing class Solution is reported readably', () => {
+    const rec = run('def maxDepth(root):\n    return 0\n', 'maxDepth', [arg('tree', TREE)]);
+    expect(rec.outcome).toEqual({ kind: 'exception', type: 'NameError', message: 'No class Solution found in your code', line: null });
+  });
+
   it('missing method is reported', () => {
     const rec = run(MAX_DEPTH, 'minDepth', [arg('tree', TREE)]);
     expect(rec.outcome).toMatchObject({ kind: 'exception', type: 'AttributeError' });

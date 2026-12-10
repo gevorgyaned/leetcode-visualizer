@@ -53,5 +53,7 @@ export interface Recording {
 export type WorkerIn = { type: 'run'; id: number; code: string; method: string; args: unknown[] };
 export type WorkerOut =
   | { type: 'loaded' }
+  /** Sent when the worker begins a run (runs queue behind each other): the page's watchdog starts here. */
+  | { type: 'started'; id: number }
   | { type: 'done'; id: number; recording: string }
   | { type: 'failed'; id: number; error: string };

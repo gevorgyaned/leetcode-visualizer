@@ -318,6 +318,8 @@ def run(code, method, args_json, max_steps, max_seconds):
     outcome = None
     try:
         exec(compile(code, SOLUTION, "exec"), ns)
+        if not isinstance(ns.get("Solution"), type):
+            raise NameError("No class Solution found in your code")
         fn = getattr(ns["Solution"](), method)
     except BaseException as e:
         outcome = _exception(e)

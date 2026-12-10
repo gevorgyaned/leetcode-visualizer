@@ -169,6 +169,35 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${
       }
       check('a second Debug discards the first run', /Returned true/.test(seen[seen.length - 1]) && !seen.some((s) => /Returned false/.test(s)), seen.filter(Boolean).slice(-1)[0]);
 
+      // Debug again while a run is busy up to its time limit, with the same slow code: the second run
+      // waits ~5 s for the first, then runs ~5 s itself. It must end with its own recording (steps
+      // shown), not be cut off by a watchdog that started counting while it was queued.
+      await setCode(
+        'class Solution:\n    def hasPathSum(self, root, targetSum):\n' +
+          '        a = b = c = d = e = f = g = h = i = j = list(range(60))\n' +
+          '        while True:\n            k = sum(range(2000))\n',
+      );
+      await debugBtn.click({ timeout: 3000 }).catch(() => {});
+      await f.waitForTimeout(1000);
+      await debugBtn.click({ timeout: 3000 }).catch(() => {});
+      const queued = await f
+        .waitForFunction(() => /Stopped after/.test(document.querySelector('.result')?.innerText ?? ''), null, { timeout: 30000 })
+        .then(() => f.evaluate(() => ({ text: document.querySelector('.result').innerText, steps: !document.querySelector('.run').hidden })))
+        .catch(() => ({ text: 'timeout', steps: false }));
+      check('Debug during a slow run keeps the new run', queued.steps && /Stopped after 5 seconds/.test(queued.text), JSON.stringify(queued));
+
+      // A run that swallows the stop (bare except) hangs the worker; a Debug pressed meanwhile must
+      // still run once the watchdog replaces the worker.
+      await setCode('class Solution:\n    def hasPathSum(self, root, targetSum):\n        while True:\n            try:\n                x = 1\n            except:\n                pass\n');
+      await debugBtn.click({ timeout: 3000 }).catch(() => {});
+      await f.waitForTimeout(1000);
+      await setCode(ALWAYS('True'));
+      check(
+        'Debug after a hung run still answers',
+        await runAndWait(() => /Returned true/.test(document.querySelector('.result')?.innerText ?? ''), 30000),
+        await footer(),
+      );
+
       await setCode('class Solution:\n    def hasPathSum(self, root, targetSum):\n        while True:\n            pass\n');
       check('infinite loop stops', await runAndWait(() => /Stopped after (10,000 steps|5 seconds)\./.test(document.querySelector('.result')?.innerText ?? ''), 15000), await footer());
 
